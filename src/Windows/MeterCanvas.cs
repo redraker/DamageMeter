@@ -18,7 +18,7 @@ namespace DamageMeter.Windows;
 /// GPU texture displayed via ImGui.Image(). The Panache pipeline:
 ///   SKCanvas → RenderSurface (CPU RGBA) → TextureManager → ImGui.Image()
 /// </summary>
-public sealed class MeterCanvas : IDisposable
+public sealed partial class MeterCanvas : IDisposable
 {
     // ── Section heights ───────────────────────────────────────────────────────
     public  const float TitleBarH  = 28f;  // exposed: "피해량 미터기" title strip
@@ -110,6 +110,7 @@ public sealed class MeterCanvas : IDisposable
     {
         public bool ShowFullName;
         public bool ShowPlayerServer;
+        public bool DamageTable;
         public bool ShowJobIcon;
         public bool ShowPercentage;
         public bool ShowOverhealOnHealingBar;
@@ -245,6 +246,7 @@ public sealed class MeterCanvas : IDisposable
 
         float effectiveHeaderH = GetEffectiveHeaderH(opts);
         float rowH   = opts.Style == WindowStyle.Minimal ? MinRowH : RowH;
+        if (opts.DamageTable) { opts.ShowGroupHeaders = true; rowH = 25f; }
         float totalH = ComputeHeight(groups, session, rowH, opts.ShowGroupHeaders, effectiveHeaderH);
         TotalHeight = totalH;
 
@@ -258,7 +260,7 @@ public sealed class MeterCanvas : IDisposable
         }
 
         var canvas = _surface.Canvas;
-        canvas.Clear(BgDeep);
+        canvas.Clear(opts.DamageTable ? SKColors.Transparent : BgDeep);
 
         // Compute group total for encounter header
         double groupTotal = 0;
@@ -279,6 +281,7 @@ public sealed class MeterCanvas : IDisposable
             float expandT = _groupExpandT.TryGetValue(group.Label, out float et) ? et : 1f;
             bool  collapsed = _groupCollapsed.TryGetValue(group.Label, out bool gc) && gc;
 
+            double tableTotal = opts.DamageTable ? group.Combatants.Sum(c => (double)c.TotalDamageDealt) : 0;
             double topVal = group.Combatants.Max(c => c.GetValue(metric, dur));
             // Healing bars are drawn as effective (green) + overheal (yellow), so their
             // length scales to the largest TOTAL heal in the group, not the largest value.
@@ -315,7 +318,9 @@ public sealed class MeterCanvas : IDisposable
                         greenFrac = c.GrossHealing > 0 ? (double)c.EffectiveHealing / c.GrossHealing : 1.0;
                     }
 
-                    DrawRow(canvas, c, i + 1, i, group.Accent, w, rowY, val, pct, metric, localEntityId, opts, dt, rowH,
+                    if (opts.DamageTable)
+                        DrawDamageLine(canvas, c, w, rowY, rowH, dur, tableTotal, pct, session?.HasRaidLedger == true, opts);
+                    else DrawRow(canvas, c, i + 1, i, group.Accent, w, rowY, val, pct, metric, localEntityId, opts, dt, rowH,
                             barLen, greenFrac);
                     _hitRows.Add((rowY, rowH, c));
                     rowY += rowH;
@@ -525,6 +530,12 @@ public sealed class MeterCanvas : IDisposable
 
         // Top value — respects scrollbar margin
         float effW = w - opts.ScrollbarW;
+        if (opts.DamageTable)
+        {
+            for (int i = 0; i < Columns.Length; i++)
+                Draw(canvas, Columns[i], effW - RightPad - RightOffsets[i], midY, 12, true, TextPrim, Align.Right);
+            return;
+        }
         if (topVal > 0)
             Draw(canvas, FormatVal((long)topVal, metric), effW - RightPad, midY, FtSub, false, TextMuted, Align.Right);
     }

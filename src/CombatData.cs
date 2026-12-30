@@ -115,6 +115,8 @@ public class CombatantData
     public CombatantType Type       { get; set; } = CombatantType.Unknown;
 
     // ── Totals ────────────────────────────────────────────────────────────────
+    public double RaidDelta { get; set; }
+    public double ActRaidDelta { get; set; }
     public long TotalDamageDealt          { get; set; }
     public long TotalHealingDone          { get; set; }
     public long TotalOverhealingDone      { get; set; }
@@ -193,6 +195,7 @@ public class CombatantData
     private CombatantData ForActCore() => new()
     {
         EntityId   = EntityId, Name = Name, World = World, ClassJobId = ClassJobId, Type = Type, Deaths = Deaths,
+        RaidDelta = ActRaidDelta,
         TotalDamageDealt          = TotalDamageDealt     - DmOnlyDamage   + ActTickDamage,
         TotalHealingDone          = TotalHealingDone     - DmOnlyHealing  + ActTickHealing,
         TotalOverhealingDone      = TotalOverhealingDone - DmOnlyOverheal + ActTickOverheal,
@@ -279,6 +282,7 @@ public class CombatSession
     public bool      IsWipe    { get; set; }
     /// Recorded with both crediting methods (0.4.0+). Older sessions only have
     /// the DamageMeter view and show it in both modes.
+    public bool HasRaidLedger { get; set; }
     public bool      HasActLedger { get; set; }
     /// Healing recorded in ACT's terms too (0.4.6+); earlier ACT views use our healing.
     public bool      HasActHealLedger { get; set; }
@@ -314,7 +318,7 @@ public class CombatSession
         {
             Id = Id, ZoneName = ZoneName, StartTime = StartTime, EndTime = EndTime, IsSaved = IsSaved,
             IsSummary = IsSummary, PullCount = PullCount, IsWipe = IsWipe, ActiveSeconds = ActiveSeconds,
-            FirstHitTime = FirstHitTime, LastHitTime = LastHitTime, HasActLedger = true,
+            FirstHitTime = FirstHitTime, LastHitTime = LastHitTime, HasActLedger = true, HasRaidLedger = HasRaidLedger,
             HasActHealLedger = HasActHealLedger, Deaths = Deaths,
             Combatants = Combatants.ToDictionary(kv => kv.Key, kv => kv.Value.ForAct(HasActHealLedger)),
         };

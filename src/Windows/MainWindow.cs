@@ -64,7 +64,7 @@ public sealed class MainWindow : IDisposable
         // Dynamic min size: always fit at least 4 rows + 1 group header + toolbar + canvas header
         const float WinPadV  = 10f; // 5px top + 5px bottom window padding
         const float MinRows  = 4f;
-        const float MinWidth = 280f;
+        float MinWidth = Config.DamageTable && (Config.CurrentMeter is MeterType.DamageDealt or MeterType.DPS) ? 730f : 280f;
         float dynHeaderH = MeterCanvas.GetEffectiveHeaderH(new MeterCanvas.DisplayOptions
         {
             ShowTitleBar       = Config.ShowTitleBar,
@@ -75,7 +75,7 @@ public sealed class MainWindow : IDisposable
         float minHeight = dynHeaderH + 1f + dynGroupH + MinRows * dynRowH + ToolbarH + WinPadV;
 
         ImGui.SetNextWindowSizeConstraints(new Vector2(MinWidth, minHeight), new Vector2(1000, 3000));
-        ImGui.SetNextWindowSize(new Vector2(420, 380), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(Config.DamageTable ? 810 : 420, 380), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowBgAlpha(Config.Opacity);
 
         const float WinPad = 5f;
@@ -223,6 +223,8 @@ public sealed class MainWindow : IDisposable
         if (_frameSession != null)
         {
             var party    = _frameSession.GetSortedByType(metric, CombatantType.PartyMember);
+            if (Config.DamageTable && Config.SortByRaidDps && _frameSession.HasRaidLedger && metric is MeterType.DamageDealt or MeterType.DPS)
+                party = party.OrderByDescending(c => c.TotalDamageDealt + c.RaidDelta).ToList();
             var friendly = _frameSession.GetSortedByType(metric, CombatantType.FriendlyPlayer);
             var enemies  = _frameSession.GetSortedByType(metric, CombatantType.Enemy);
 
@@ -243,6 +245,7 @@ public sealed class MainWindow : IDisposable
         const float SbTrackW = 8f;
         var opts = new MeterCanvas.DisplayOptions
         {
+            DamageTable        = Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),
             ShowFullName       = Config.ShowFullName,
             ShowPlayerServer   = Config.ShowPlayerServer,
             ShowJobIcon        = Config.ShowJobIcon,

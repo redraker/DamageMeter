@@ -55,6 +55,11 @@ public sealed class SettingsWindow : IDisposable
         ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "이름 표시");
         ImGui.Separator();
 
+        var table = Config.DamageTable;
+        if (ImGui.Checkbox("피해량 및 DPS 가로 표", ref table)) { Config.DamageTable = table; Save(); }
+        var raid = Config.SortByRaidDps;
+        if (ImGui.Checkbox("파티를 추정 rDPS 순으로 정렬", ref raid)) { Config.SortByRaidDps = raid; Save(); }
+        ImGui.TextWrapped("피해율은 그룹 내 비율입니다. 타격 수와 최대 피해는 지속 피해를 제외하며 광역 공격은 대상별로 셉니다. 추정 rDPS는 파티 시너지를 반영하며 전투 종료 시 재계산합니다. 이전 기록은 —로 표시됩니다.");
         var showFull = Config.ShowFullName;
         if (ImGui.Checkbox("전체 이름 표시", ref showFull))
         {

@@ -31,7 +31,7 @@ namespace DamageMeter;
 /// combatants (party / friendly / enemy), tracks per-ability breakdowns and
 /// records party deaths with a short recap of what led to each one.
 /// </summary>
-public sealed class CombatTracker : IDisposable
+public sealed partial class CombatTracker : IDisposable
 {
     // ── ActionEffect hook ─────────────────────────────────────────────────────
     //
@@ -484,6 +484,7 @@ public sealed class CombatTracker : IDisposable
             IsSummary     = true,
             PullCount     = pulls.Count,
             ActiveSeconds = pulls.Sum(p => p.DurationSeconds),
+            HasRaidLedger = pulls.All(p => p.HasRaidLedger),
             HasActLedger     = pulls.All(p => p.HasActLedger),
             HasActHealLedger = pulls.All(p => p.HasActHealLedger),
         };
@@ -506,6 +507,8 @@ public sealed class CombatTracker : IDisposable
                     summary.Combatants[entityId] = dst;
                 }
 
+                dst.RaidDelta += src.RaidDelta;
+                dst.ActRaidDelta += src.ActRaidDelta;
                 dst.TotalDamageDealt          += src.TotalDamageDealt;
                 dst.TotalHealingDone          += src.TotalHealingDone;
                 dst.TotalOverhealingDone      += src.TotalOverhealingDone;
@@ -593,8 +596,11 @@ public sealed class CombatTracker : IDisposable
         var zone    = GetZoneName();
         var now     = DateTime.UtcNow;
         _lastActivityUtc = now;
+        raid.Reset();
+        raidReadFailed = false;
         ActiveSession = new CombatSession
         {
+            HasRaidLedger = true,
             Id           = CombatSession.MakeId(zone, now),
             ZoneName     = zone,
             StartTime    = now,
@@ -628,6 +634,7 @@ public sealed class CombatTracker : IDisposable
         var end = ActiveSession.LastHitTime
                ?? (_lastActivityUtc > ActiveSession.StartTime ? _lastActivityUtc : DateTime.UtcNow);
         ActiveSession.EndTime = end;
+        raid.Finish(ActiveSession);
         ActiveSession.Version++;
 
         if (ActiveSession.DurationSeconds >= 3.0 && ActiveSession.Combatants.Count > 0)
@@ -812,6 +819,12 @@ public sealed class CombatTracker : IDisposable
             {
                 var effPtr = targetEffBase + e * EffectSize;
                 var kind   = (EffectKind)effPtr[0];
+                if (kind == EffectKind.ApplyStatusEffectTarget && casterData?.Type == CombatantType.PartyMember)
+                {
+                    uint status = *(ushort*)(effPtr + 6);
+                    if (_statusTicks.Weight(status, false) > 0)
+                        raid.Snapshot(casterData.EntityId, targetId, status, CaptureBuffs(session, casterData, targetId));
+                }
                 if (kind != EffectKind.Damage && kind != EffectKind.BlockedDamage
                     && kind != EffectKind.ParriedDamage && kind != EffectKind.Heal)
                     continue;
@@ -1255,6 +1268,7 @@ public sealed class CombatTracker : IDisposable
             if (dealer != null)
             {
                 dealer.ActTickDamage += c.Amount;
+                TrackRaidHit(session, dealer, c.TargetId, c.Amount, c.Crit, c.DirectHit, true, c.StatusId, DamageLedger.Act);
                 dealer.ActDamageEvents.Add((tickMs, c.Amount));
                 RecordAbility(dealer.ActDamageByAbility, abilityId, c.Name, c.Amount, crit: c.Crit, directHit: c.DirectHit, tick: true);
             }
@@ -1389,6 +1403,10 @@ public sealed class CombatTracker : IDisposable
         if (dealer != null)
         {
             dealer.TotalDamageDealt += value;
+            if (ActiveSession is { } active && abilityId != RetaliationAbilityId)
+                TrackRaidHit(active, dealer, receiverId, value, crit, directHit, tick,
+                    tick ? abilityId - (dmOnly ? DmSplitAbilityBase : StatusAbilityBase) : 0u,
+                    dmOnly ? DamageLedger.Meter : DamageLedger.Both);
             dealer.DamageEvents.Add((tickMs, value));
             RecordAbility(dealer.DamageByAbility, abilityId, abilityName, value,
                 skipMin: killingBlow, crit: crit, directHit: directHit, tick: tick, dmOnly: dmOnly);

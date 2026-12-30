@@ -32,7 +32,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowPercentage  { get; set; } = true;
     /// Show "@Server" suffix on player names.
     public bool ShowPlayerServer { get; set; } = true;
-    /// Show player's full name. If false, uses initials only.
+    public bool DamageTable { get; set; } = true;
+    public bool SortByRaidDps { get; set; }
     public bool ShowFullName    { get; set; } = true;
     /// Show job icon to the left of each row.
     public bool ShowJobIcon     { get; set; } = true;
@@ -69,7 +70,7 @@ public sealed class Configuration : IPluginConfiguration
 
     // ── Window ────────────────────────────────────────────────────────────────
     public WindowStyle Style   { get; set; } = WindowStyle.Modern;
-    public float       Opacity { get; set; } = 0.92f;
+    public float       Opacity { get; set; } = 0.72f;
     public float       RowHeight { get; set; } = 22f;
 
     // ── History ────────────────────────────────────────────────────────────────

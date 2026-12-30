@@ -1,0 +1,53 @@
+$ErrorActionPreference='Stop'
+$data=(Get-Content "$PSScriptRoot/../src/CombatData.cs" -Raw).Replace('[Newtonsoft.Json.JsonIgnore]', '')
+$ledger=Get-Content "$PSScriptRoot/../src/RaidLedger.cs" -Raw
+$test=@"
+public static class VerifyRaid
+{
+    static void Check(double a, double b)
+    {
+        if (!double.IsFinite(a) || Math.Abs(a-b)>0.00001) throw new Exception("Mismatch");
+    }
+    public static void CheckSample(long amount, bool crit, bool direct)
+    {
+        foreach (bool dot in new[]{true,false})
+        {
+            var shares = RaidMath.Shares(amount, new RaidBuff[]{ new(2,.06),new(3,.05),new(4,Crit:.1),new(5,Direct:.2) },crit,direct,dot,.21,.25);
+            if (shares.Any(x => !double.IsFinite(x) || x < 0) || shares.Sum() > amount) throw new Exception("Share bounds");
+            Check(shares[0]+shares[1], amount - amount/(1.06*1.05));
+        }
+    }
+    public static void Run()
+    {
+        var overlap = RaidMath.Shares(121, new RaidBuff[]{ new(2,.10), new(3,.10) },false,false,false,.20,.20);
+        Check(overlap[0],10.5); Check(overlap[1],10.5);
+        Check(RaidMath.Shares(155, new RaidBuff[]{new(2,Crit:.2)},true,false,false,.2,.2)[0],27.5);
+        Check(RaidMath.Shares(125, new RaidBuff[]{new(2,Direct:.1)},false,true,false,.2,.1)[0],12.5);
+        var party = new CombatSession { HasActLedger = true, HasRaidLedger = true };
+        var a = new CombatantData { EntityId=1,Type=CombatantType.PartyMember };
+        var b = new CombatantData { EntityId=2,Type=CombatantType.PartyMember };
+        party.Combatants.Add(1,a); party.Combatants.Add(2,b);
+        var log = new RaidLedger();
+        void Record(uint id, DamageLedger mode)
+            => log.Add(party,a,105,new RaidBuff[]{new(id,.05)},false,false,false,mode);
+        Record(1,DamageLedger.Both); Record(99,DamageLedger.Both);
+        Check(a.RaidDelta,0);
+        Record(2,DamageLedger.Meter);
+        Check(a.RaidDelta,-5); Check(b.ActRaidDelta,0);
+        Record(2,DamageLedger.Act);
+        Check(b.ActRaidDelta,5); Check(b.RaidDelta,5);
+        log.Add(party,a,300,new RaidBuff[]{new(2,.05,.1,.1)},true,true,false,DamageLedger.Both);
+        log.Add(party,a,100,new RaidBuff[]{new(2,.05,.1,.1)},false,false,true,DamageLedger.Both);
+        for (int i=0;i<20;i++) log.Add(party,a,10,Array.Empty<RaidBuff>(),false,false,false,DamageLedger.Both);
+        double live = b.RaidDelta;
+        log.Finish(party);
+        if (live == b.RaidDelta || b.RaidDelta <= 5) throw new Exception("Replay failed");
+        Check(a.RaidDelta+b.RaidDelta,0); Check(a.ActRaidDelta+b.ActRaidDelta,0);
+        Check(party.ForMode(DataMode.Act).Combatants[2].RaidDelta,b.ActRaidDelta);
+        if (new CombatSession().HasRaidLedger) throw new Exception("Legacy session");
+    }
+}
+"@
+Add-Type -TypeDefinition ("#nullable enable`n"+$data+"`n"+$ledger.Substring($ledger.IndexOf('// Estimates'))+"`n"+$test)
+[DamageMeter.VerifyRaid]::Run()
+'Raid ledger checks passed'
