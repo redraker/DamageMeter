@@ -6,6 +6,9 @@ namespace DamageMeter;
 
 internal static class EncounterRules
 {
+    public static bool ShouldShow(bool open, bool hideIdle, bool gameCombat, bool sessionActive, bool pinned)
+        => open && (pinned || !hideIdle || gameCombat || sessionActive);
+
     // Recovery ticks and combat flags can persist through long cutscenes.
     public static bool ShouldSplit(DateTime? lastHit, DateTime now, int gapSeconds)
         => gapSeconds > 0 && lastHit.HasValue && (now - lastHit.Value).TotalSeconds >= gapSeconds;

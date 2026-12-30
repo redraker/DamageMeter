@@ -14,8 +14,25 @@ namespace DamageMeter.Windows;
 /// </summary>
 public sealed class MainWindow : IDisposable
 {
-    private bool _isVisible = false;
-    public bool IsVisible { get => _isVisible; set => _isVisible = value; }
+    private bool _isVisible;
+    private bool _preview;
+    private bool InCombat => Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat];
+    private bool CanShow => EncounterRules.ShouldShow(_isVisible, Config.HideOutOfCombat,
+        InCombat, Tracker.ActiveSession != null, _preview || _plugin._historyWindow.PinnedSession != null);
+
+    public void OpenMeter(bool toggle)
+    {
+        if (toggle && CanShow)
+        {
+            _preview = false;
+            _isVisible = Config.HideOutOfCombat && !InCombat && Tracker.ActiveSession == null;
+            if (_isVisible) _plugin._historyWindow.ClearPin();
+            return;
+        }
+        _isVisible = true;
+        _preview = Config.HideOutOfCombat && !InCombat && Tracker.ActiveSession == null;
+    }
+    public bool IsVisible { get => _isVisible; set { _isVisible = value; _preview = false; } }
 
     private readonly Plugin _plugin;
     private Configuration Config  => _plugin.Config;
@@ -49,13 +66,15 @@ public sealed class MainWindow : IDisposable
     public MainWindow(Plugin plugin)
     {
         _plugin = plugin;
+        _isVisible = Config.HideOutOfCombat;
         _meter  = new MeterCanvas(Plugin.TextureProvider);
     }
 
     // ── Draw ──────────────────────────────────────────────────────────────────
     public void Draw()
     {
-        if (!_isVisible) return;
+        if (_preview && (InCombat || Tracker.ActiveSession != null)) _preview = false;
+        if (!CanShow) return;
 
         var flags = ImGuiWindowFlags.NoTitleBar
                   | ImGuiWindowFlags.NoScrollbar
@@ -360,7 +379,7 @@ public sealed class MainWindow : IDisposable
             var closeTL = new Vector2(_imgOrigin.X + _canvasW - 20f, _imgOrigin.Y + 4f);
             ImGui.SetCursorScreenPos(closeTL);
             if (ImGui.InvisibleButton("##closeBtn", new Vector2(18f, 18f)))
-                _isVisible = false;
+                OpenMeter(true);
             bool hoverClose = ImGui.IsItemHovered();
             if (hoverClose) dl.AddRectFilled(closeTL, closeTL + new Vector2(18f, 18f), 0x66FF4444);
             dl.AddText(closeTL + new Vector2(4f, 2f), hoverClose ? 0xFFFFFFFF : 0x88AAAACC, "x");

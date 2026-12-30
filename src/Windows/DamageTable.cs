@@ -98,16 +98,49 @@ public sealed partial class MeterCanvas
 
     private static float NameEnd(float right) => Math.Clamp(right * 0.23f, 86f, 225f);
 
+    private void PaintBar(SKCanvas canvas, SKRect bar, SKColor color, bool rounded, DisplayOptions opts)
+    {
+        if (bar.Width <= 0 || bar.Height <= 0) return;
+        _p.Style = SKPaintStyle.Fill;
+        _p.Color = color;
+        _p.Shader = null;
+
+        int strength = opts.Colors is { BarGradient: true } cfg ? Math.Clamp(cfg.GradientStrength, 0, 100) : 0;
+        SKShader? shader = null;
+        if (strength > 0)
+        {
+            var dark = new SKColor(
+                (byte)(color.Red * (1 - strength / 100f)),
+                (byte)(color.Green * (1 - strength / 100f)),
+                (byte)(color.Blue * (1 - strength / 100f)),
+                color.Alpha);
+            _p.Color = SKColors.White;
+            shader = SKShader.CreateLinearGradient(
+                new SKPoint(bar.Left, bar.Top), new SKPoint(bar.Right, bar.Top),
+                new[] { color, dark }, SKShaderTileMode.Clamp);
+        }
+
+        using (shader)
+        {
+            _p.Shader = shader;
+            try
+            {
+                if (rounded) canvas.DrawRoundRect(bar, BarR, BarR, _p);
+                else canvas.DrawRect(bar, _p);
+            }
+            finally { _p.Shader = null; }
+        }
+    }
+
     private void DrawTableLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
         double fraction, DisplayOptions opts)
     {
         float right = w - opts.ScrollbarW - RightPad, mid = y + h / 2;
         _p.Style = SKPaintStyle.Fill;
         _p.Shader = null;
-        _p.Color = ResolveColor(c, opts);
+
         var bar = SKRect.Create(0, y + 1, right * (float)Math.Clamp(fraction, 0, 1), h - 2);
-        if (opts.OverlayLive) canvas.DrawRoundRect(bar, 5, 5, _p);
-        else canvas.DrawRect(bar, _p);
+        PaintBar(canvas, bar, ResolveColor(c, opts), opts.OverlayLive, opts);
         float x = LeftPad;
         if (opts.ShowJobIcon)
         {

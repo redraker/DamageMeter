@@ -722,33 +722,40 @@ public sealed partial class MeterCanvas : IDisposable
                 canvas.ClipRect(SKRect.Create(barX, barY - 1, barFillW * (float)greenFrac, BarH + 2));
             }
 
-            // Top-to-bottom gradient: lighter barColor → darker barColor
-            SKColor barLight = new(
-                (byte)Math.Min(255, barColor.Red   + (255 - barColor.Red)   * 0.22f),
-                (byte)Math.Min(255, barColor.Green + (255 - barColor.Green) * 0.22f),
-                (byte)Math.Min(255, barColor.Blue  + (255 - barColor.Blue)  * 0.22f),
-                0xFF);
-            SKColor barDark = new(
-                (byte)(barColor.Red   * 0.45f),
-                (byte)(barColor.Green * 0.45f),
-                (byte)(barColor.Blue  * 0.45f),
-                0xFF);
-            _p.Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, barY), new SKPoint(0, barY + BarH),
-                new[] { barLight, barDark },
-                SKShaderTileMode.Clamp);
-            canvas.DrawRoundRect(barRect, BarR, BarR, _p);
-            _p.Shader = null;
+            if (opts.Colors?.BarGradient == true)
+            {
+                PaintBar(canvas, barRect, barColor, true, opts);
+            }
+            else
+            {
+                // Top-to-bottom gradient: lighter barColor → darker barColor
+                SKColor barLight = new(
+                    (byte)Math.Min(255, barColor.Red   + (255 - barColor.Red)   * 0.22f),
+                    (byte)Math.Min(255, barColor.Green + (255 - barColor.Green) * 0.22f),
+                    (byte)Math.Min(255, barColor.Blue  + (255 - barColor.Blue)  * 0.22f),
+                    0xFF);
+                SKColor barDark = new(
+                    (byte)(barColor.Red   * 0.45f),
+                    (byte)(barColor.Green * 0.45f),
+                    (byte)(barColor.Blue  * 0.45f),
+                    0xFF);
+                _p.Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0, barY), new SKPoint(0, barY + BarH),
+                    new[] { barLight, barDark },
+                    SKShaderTileMode.Clamp);
+                canvas.DrawRoundRect(barRect, BarR, BarR, _p);
+                _p.Shader = null;
 
-            // Lighter bar color outline
-            _p.Style       = SKPaintStyle.Stroke;
-            _p.StrokeWidth = 0.8f;
-            _p.Color       = barLight.WithAlpha(0x70);
-            canvas.DrawRoundRect(barRect, BarR, BarR, _p);
-            _p.Style = SKPaintStyle.Fill;
+                // Lighter bar color outline
+                _p.Style       = SKPaintStyle.Stroke;
+                _p.StrokeWidth = 0.8f;
+                _p.Color       = barLight.WithAlpha(0x70);
+                canvas.DrawRoundRect(barRect, BarR, BarR, _p);
+                _p.Style = SKPaintStyle.Fill;
 
-            // Breathing Pulse Glow (Panache technique) — lighter barColor → white
-            DrawBarPulseGlow(canvas, barRect, BarR, barColor, _animTime);
+                // Breathing Pulse Glow (Panache technique) — lighter barColor → white
+                DrawBarPulseGlow(canvas, barRect, BarR, barColor, _animTime);
+            }
 
             if (greenFrac < 0.999) canvas.Restore();
         }
@@ -868,8 +875,7 @@ public sealed partial class MeterCanvas : IDisposable
         {
             float barFillW = effW * (float)barLen;
             float greenW   = barFillW * (float)greenFrac;
-            _p.Color = barColor.WithAlpha(0x55);
-            canvas.DrawRect(SKRect.Create(0, y, greenW, rowH), _p);
+            PaintBar(canvas, SKRect.Create(0, y, greenW, rowH), barColor.WithAlpha(0x55), false, opts);
             if (greenW < barFillW)
             {
                 _p.Color = OverhealColor.WithAlpha(0x55);

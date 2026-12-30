@@ -26,6 +26,13 @@ public static class VerifyRaid
             Check(healer.GrossHealing, 1000);
             Check(healer.EffectiveHealing, 750);
         }
+        if (EncounterRules.ShouldShow(true,true,false,false,false)
+            || !EncounterRules.ShouldShow(true,true,true,false,false)
+            || !EncounterRules.ShouldShow(true,true,false,true,false)
+            || !EncounterRules.ShouldShow(true,true,false,false,true)
+            || !EncounterRules.ShouldShow(true,false,false,false,false)
+            || EncounterRules.ShouldShow(false,true,true,true,false))
+            throw new Exception("Combat visibility");
         var now = DateTime.UtcNow;
         if (EncounterRules.ShouldSplit(null,now,60) || EncounterRules.ShouldSplit(now.AddSeconds(-59),now,60)
             || !EncounterRules.ShouldSplit(now.AddSeconds(-60),now,60)

@@ -138,7 +138,7 @@ public sealed class Plugin : IDalamudPlugin
     private bool _guideShown;
     private void OnMainCommand(string cmd, string args)
     {
-        if (_running) _mainWindow.IsVisible = !_mainWindow.IsVisible;
+        if (_running) _mainWindow.OpenMeter(true);
         else _guideVisible = true;
     }
 
@@ -156,7 +156,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnOpenMainUi()
     {
-        if (_running) _mainWindow.IsVisible = true;
+        if (_running) _mainWindow.OpenMeter(false);
         else _guideVisible = true;
     }
 

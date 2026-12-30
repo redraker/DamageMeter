@@ -55,6 +55,14 @@ public sealed class SettingsWindow : IDisposable
         ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "이름 표시");
         ImGui.Separator();
 
+        var hideIdle = Config.HideOutOfCombat;
+        if (ImGui.Checkbox("비전투 시 미터기 숨기기", ref hideIdle))
+        {
+            Config.HideOutOfCombat = hideIdle;
+            _plugin._mainWindow.IsVisible = true;
+            Save();
+        }
+        ImGui.TextDisabled("전투가 시작되면 자동으로 표시합니다. 직접 선택한 전투 기록은 계속 표시합니다.");
         var table = Config.DamageTable;
         if (ImGui.Checkbox("피해량 및 DPS 가로 표", ref table)) { Config.DamageTable = table; Save(); }
         var healTable = Config.ShowHealingTable;
@@ -212,6 +220,15 @@ public sealed class SettingsWindow : IDisposable
     {
         const ImGuiColorEditFlags flags = ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar;
         ImGui.TextWrapped("내 캐릭터 전용 색상을 켜면 직업 색상보다 우선합니다.");
+        var gradient = Config.BarGradient;
+        if (ImGui.Checkbox("막대 그라데이션", ref gradient)) { Config.BarGradient = gradient; Save(); }
+        if (gradient)
+        {
+            var strength = Config.GradientStrength;
+            ImGui.SetNextItemWidth(180);
+            if (ImGui.SliderInt("오른쪽 어둡게 (%)", ref strength, 0, 100))
+            { Config.GradientStrength = Math.Clamp(strength, 0, 100); Save(); }
+        }
         var selfCol = ImGui.ColorConvertU32ToFloat4(Config.SelfColor);
         var selfEdited = ImGui.ColorEdit4("내 캐릭터", ref selfCol, flags);
         if (selfEdited)
@@ -246,6 +263,8 @@ public sealed class SettingsWindow : IDisposable
         if (ImGui.Button("모든 색상 초기화"))
         {
             Config.JobColors.Clear();
+            Config.BarGradient = false;
+            Config.GradientStrength = 45;
             Config.UseSelfColor = false;
             Config.SelfColor = Configuration.DefaultSelfColor;
             Save();
