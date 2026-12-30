@@ -33,6 +33,9 @@ public sealed class Configuration : IPluginConfiguration
     /// Show "@Server" suffix on player names.
     public bool ShowPlayerServer { get; set; } = true;
     public bool DamageTable { get; set; } = true;
+    public bool ShowHealingTable { get; set; } = true;
+    public int TableFont { get; set; } = 12;
+    public bool SplitOnDamageGap { get; set; } = false;
     public bool SortByRaidDps { get; set; }
     public bool ShowFullName    { get; set; } = true;
     /// Show job icon to the left of each row.

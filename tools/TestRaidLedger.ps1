@@ -19,6 +19,13 @@ public static class VerifyRaid
     }
     public static void Run()
     {
+        foreach (bool act in new[] { false, true })
+        {
+            var healer = new CombatantData { HealingIncludesOverheal = act,
+                TotalHealingDone = act ? 1000 : 750, TotalOverhealingDone = 250 };
+            Check(healer.GrossHealing, 1000);
+            Check(healer.EffectiveHealing, 750);
+        }
         var now = DateTime.UtcNow;
         if (EncounterRules.ShouldSplit(null,now,60) || EncounterRules.ShouldSplit(now.AddSeconds(-59),now,60)
             || !EncounterRules.ShouldSplit(now.AddSeconds(-60),now,60)

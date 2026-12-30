@@ -6,7 +6,7 @@ namespace DamageMeter.Windows;
 public sealed partial class MeterCanvas
 {
     private static readonly string[] Columns = { "DPS", "추정 rDPS", "피해율", "총 피해량", "타격 수", "최대 피해", "사망" };
-    private static readonly float[] RightOffsets = { 455, 365, 300, 194, 140, 51, 4 };
+    private static readonly string[] HealingColumns = { "HPS", "회복률", "총 회복", "유효 회복", "초과 회복", "초과율" };
 
     private static SKColor JobBar(byte job)
     {
@@ -25,6 +25,50 @@ public sealed partial class MeterCanvas
     private void DrawDamageLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
         double duration, double total, double fraction, bool hasRaid, DisplayOptions opts)
     {
+        DrawTableLine(canvas, c, w, y, h, fraction, opts);
+        float mid = y + h / 2;
+        int hits = 0;
+        long max = 0;
+        foreach (var skill in c.DamageByAbility.Values)
+        {
+            if (!skill.IsTick || opts.ActSwings) hits += skill.Hits;
+            if (skill.IsTick) continue;
+            max = Math.Max(max, skill.MaxHit);
+        }
+        string rdps = hasRaid && c.EntityId != 0xFFFF_FFFA && duration > 0 && c.Type == CombatantType.PartyMember
+            ? ((c.TotalDamageDealt + c.RaidDelta) / duration).ToString("N0") : "—";
+        string[] values = { c.GetDps(duration).ToString("N0"), rdps,
+            total > 0 ? $"{100d * c.TotalDamageDealt / total:F1}%" : "0.0%",
+            FormatNumber(c.TotalDamageDealt, w), hits.ToString("N0"), FormatNumber(max, w), c.Deaths.ToString() };
+        DrawCells(canvas, values, w, mid, opts);
+    }
+
+    private void DrawHealingLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
+        double duration, double total, double fraction, DisplayOptions opts)
+    {
+        DrawTableLine(canvas, c, w, y, h, fraction, opts);
+        float mid = y + h / 2;
+
+        double hps = duration > 0 ? c.GrossHealing / duration : 0;
+        double share = total > 0 ? 100d * c.GrossHealing / total : 0;
+        double ohPct = c.GrossHealing > 0 ? 100d * c.TotalOverhealingDone / c.GrossHealing : 0;
+
+        string[] values = {
+            hps.ToString("N0"),
+            $"{share:F1}%",
+            FormatNumber(c.GrossHealing, w),
+            FormatNumber(c.EffectiveHealing, w),
+            FormatNumber(c.TotalOverhealingDone, w),
+            $"{ohPct:F1}%"
+        };
+        DrawCells(canvas, values, w, mid, opts);
+    }
+
+    private static float NameEnd(float right) => Math.Clamp(right * 0.23f, 86f, 225f);
+
+    private void DrawTableLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
+        double fraction, DisplayOptions opts)
+    {
         float right = w - opts.ScrollbarW - RightPad, mid = y + h / 2;
         _p.Style = SKPaintStyle.Fill;
         _p.Shader = null;
@@ -38,22 +82,74 @@ public sealed partial class MeterCanvas
             if (icon != null) canvas.DrawImage(icon, SKRect.Create(x, mid - 9, 18, 18), _p);
             x += 22;
         }
-        Draw(canvas, c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName), x, mid, 13, true,
-            TextPrim, Align.Left, right - RightOffsets[0] - x - 80);
-        int hits = 0;
-        long max = 0;
-        foreach (var skill in c.DamageByAbility.Values)
-        {
-            if (!skill.IsTick || opts.ActSwings) hits += skill.Hits;
-            if (skill.IsTick) continue;
-            max = Math.Max(max, skill.MaxHit);
-        }
-        string rdps = hasRaid && c.EntityId != 0xFFFF_FFFA && duration > 0 && c.Type == CombatantType.PartyMember
-            ? ((c.TotalDamageDealt + c.RaidDelta) / duration).ToString("N0") : "—";
-        string[] values = { c.GetDps(duration).ToString("N0"), rdps,
-            total > 0 ? $"{100d * c.TotalDamageDealt / total:F1}%" : "0.0%",
-            c.TotalDamageDealt.ToString("N0"), hits.ToString("N0"), max.ToString("N0"), c.Deaths.ToString() };
+        Draw(canvas, c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName), x, mid, opts.TableFont, true,
+            TextPrim, Align.Left, NameEnd(right) - x - 3);
+    }
+
+    private void DrawCells(SKCanvas canvas, string[] values, int w, float mid, DisplayOptions opts)
+    {
+        float right = w - opts.ScrollbarW - RightPad;
+        float x = NameEnd(right);
+        float width = right - x;
+        ReadOnlySpan<int> weights = values.Length == 7
+            ? [16, 16, 14, 18, 11, 16, 9]
+            : [16, 15, 18, 18, 18, 15];
+        using var font = Font(opts.TableFont, true);
         for (int i = 0; i < values.Length; i++)
-            Draw(canvas, values[i], right - RightOffsets[i], mid, 12, true, TextPrim, Align.Right);
+        {
+            float cell = width * weights[i] / 100f;
+            x += cell;
+            float measured = font.MeasureText(values[i]);
+            float size = opts.TableFont * Math.Min(1f, (cell - 3) / Math.Max(1f, measured));
+            Draw(canvas, values[i], x, mid, size, true, TextPrim, Align.Right);
+        }
+    }
+
+    private static string FormatNumber(long value, int width)
+    {
+        if (width < 650)
+        {
+            if (value >= 1_000_000) return $"{value / 1_000_000.0:F1}M";
+            if (value >= 1_000) return $"{value / 1_000.0:F0}K";
+        }
+        return value.ToString("N0");
+    }
+
+    private void DrawCompactHeader(SKCanvas canvas, CombatSession? session, int w, double dur, DisplayOptions opts)
+    {
+        int fontSize = Math.Clamp(opts.TableFont, 10, 18);
+        float xRight = w - (opts.ShowTitleBar ? 26 : 0);
+        float xLeft = 8;
+        float mid = TitleBarH / 2f;
+
+        if (opts.ShowTitleBar) Draw(canvas, "X", w - 11, mid, 13, true, TextPrim, Align.Center);
+        if (!opts.ShowEncounterTotal || session is null)
+        {
+            Draw(canvas, session?.ZoneName ?? "전투 대기", xLeft, mid, fontSize, false, TextPrim, Align.Left, xRight - xLeft);
+            return;
+        }
+
+        string timeStr = session.IsSummary ? $"합산 {session.PullCount}회 {session.FormattedDuration}" : session.FormattedDuration;
+        string zoneStr = session.ZoneName;
+        double totalDmg = 0, totalHeal = 0;
+        foreach (var c in session.Combatants.Values)
+            if (c.Type == CombatantType.PartyMember)
+            {
+                totalDmg += c.TotalDamageDealt;
+                totalHeal += c.GrossHealing;
+            }
+        string dpsStr = dur > 0 ? $"{totalDmg / dur:N0}" : "0";
+        string hpsStr = dur > 0 ? $"{totalHeal / dur:N0}" : "0";
+
+        using var font = Font(fontSize, true);
+        float wTime = font.MeasureText(timeStr);
+        string totals = $"DPS {dpsStr}   HPS {hpsStr}";
+        float statsWidth = Math.Min(font.MeasureText(totals), (xRight - xLeft) * 0.51f);
+        float statsSize = fontSize * statsWidth / Math.Max(1f, font.MeasureText(totals));
+        float clockWidth = Math.Min(wTime, (xRight - xLeft) * 0.24f);
+        Draw(canvas, timeStr, xLeft, mid, fontSize * clockWidth / Math.Max(1f, wTime), true, TextPrim, Align.Left);
+        float zoneX = xLeft + clockWidth + 7;
+        Draw(canvas, zoneStr, zoneX, mid, fontSize, true, TextPrim, Align.Left, xRight - statsWidth - zoneX - 6);
+        Draw(canvas, totals, xRight, mid, statsSize, true, TextPrim, Align.Right);
     }
 }

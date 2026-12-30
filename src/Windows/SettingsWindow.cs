@@ -57,6 +57,11 @@ public sealed class SettingsWindow : IDisposable
 
         var table = Config.DamageTable;
         if (ImGui.Checkbox("피해량 및 DPS 가로 표", ref table)) { Config.DamageTable = table; Save(); }
+        var healTable = Config.ShowHealingTable;
+        if (ImGui.Checkbox("피해량 아래 회복량 표 표시", ref healTable)) { Config.ShowHealingTable = healTable; Save(); }
+        var font = Config.TableFont;
+        if (ImGui.SliderInt("표 글자 크기", ref font, 10, 18)) { Config.TableFont = font; Save(); }
+        ImGui.TextWrapped("창 잠금을 풀고 가장자리를 끌어 너비를 조절하세요. 표의 HPS는 초과 회복을 포함한 총 회복량 기준입니다.");
         var raid = Config.SortByRaidDps;
         if (ImGui.Checkbox("파티를 추정 rDPS 순으로 정렬", ref raid)) { Config.SortByRaidDps = raid; Save(); }
         ImGui.TextWrapped("피해율은 그룹 내 비율입니다. 광역 공격은 대상별로 셉니다. ACT 호환 타격 수에는 지속 피해를 포함하고 최대 피해에서는 제외합니다. 추정 rDPS는 파티 시너지를 반영하며 전투 종료 시 재계산합니다. 이전 기록은 —로 표시됩니다.");
@@ -273,6 +278,8 @@ public sealed class SettingsWindow : IDisposable
             "한도에 도달하면 가장 오래된 전투부터 삭제합니다. 직접 저장한 전투는 유지됩니다.");
         ImGui.Spacing();
 
+        var split = Config.SplitOnDamageGap;
+        if (ImGui.Checkbox("일정 시간 피해가 없으면 전투 분리", ref split)) { Config.SplitOnDamageGap = split; Save(); }
         var gap = Config.DamageGapSeconds;
         ImGui.SetNextItemWidth(150);
         if (ImGui.SliderInt("피해가 없을 때 전투 분리 (초)", ref gap, 0, 300))

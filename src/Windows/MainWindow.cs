@@ -64,18 +64,20 @@ public sealed class MainWindow : IDisposable
         // Dynamic min size: always fit at least 4 rows + 1 group header + toolbar + canvas header
         const float WinPadV  = 10f; // 5px top + 5px bottom window padding
         const float MinRows  = 4f;
-        float MinWidth = Config.DamageTable && (Config.CurrentMeter is MeterType.DamageDealt or MeterType.DPS) ? 730f : 280f;
+        bool tableMode = Config.DamageTable && (Config.CurrentMeter is MeterType.DamageDealt or MeterType.DPS);
+        float MinWidth = tableMode ? 380f : 280f;
         float dynHeaderH = MeterCanvas.GetEffectiveHeaderH(new MeterCanvas.DisplayOptions
         {
+            DamageTable        = tableMode,
             ShowTitleBar       = Config.ShowTitleBar,
             ShowEncounterTotal = Config.ShowEncounterTotal,
         });
-        float dynRowH   = Config.Style == WindowStyle.Minimal ? MeterCanvas.MinRowH : MeterCanvas.RowH;
+        float dynRowH   = tableMode ? 25f : Config.Style == WindowStyle.Minimal ? MeterCanvas.MinRowH : MeterCanvas.RowH;
         float dynGroupH = Config.ShowGroupHeaders ? MeterCanvas.GroupH : 0f;
         float minHeight = dynHeaderH + 1f + dynGroupH + MinRows * dynRowH + ToolbarH + WinPadV;
 
         ImGui.SetNextWindowSizeConstraints(new Vector2(MinWidth, minHeight), new Vector2(1000, 3000));
-        ImGui.SetNextWindowSize(new Vector2(Config.DamageTable ? 810 : 420, 380), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(Config.DamageTable ? 560 : 420, 380), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowBgAlpha(Config.Opacity);
 
         const float WinPad = 5f;
@@ -259,6 +261,8 @@ public sealed class MainWindow : IDisposable
         var opts = new MeterCanvas.DisplayOptions
         {
             ActSwings          = Config.DataMode == DataMode.Act && _frameSession?.HasActLedger == true,
+            ShowHealingTable   = Config.ShowHealingTable,
+            TableFont          = Math.Clamp(Config.TableFont, 10, 18),
             DamageTable        = Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),
             ShowFullName       = Config.ShowFullName,
             ShowPlayerServer   = Config.ShowPlayerServer,

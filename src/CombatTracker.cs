@@ -391,7 +391,7 @@ public sealed partial class CombatTracker : IDisposable
 
         if (ActiveSession == null) return;
 
-        if (EncounterRules.ShouldSplit(ActiveSession.LastHitTime, now, _config.DamageGapSeconds))
+        if (_config.SplitOnDamageGap && EncounterRules.ShouldSplit(ActiveSession.LastHitTime, now, _config.DamageGapSeconds))
         {
             EndSession();
             _awaitingDamage = true;
@@ -1784,6 +1784,8 @@ public sealed partial class CombatTracker : IDisposable
             var territory = _dataManager
                 .GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>()
                 ?.GetRow(_clientState.TerritoryType);
+            var duty = territory?.ContentFinderCondition.ValueNullable?.Name.ToString();
+            if (!string.IsNullOrWhiteSpace(duty)) return duty;
             return territory?.PlaceName.Value.Name.ToString() ?? "Unknown";
         }
         catch { return "Unknown"; }

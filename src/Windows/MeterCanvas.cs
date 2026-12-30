@@ -111,6 +111,8 @@ public sealed partial class MeterCanvas : IDisposable
         public bool ShowFullName;
         public bool ShowPlayerServer;
         public bool ActSwings;
+        public int TableFont;
+        public bool ShowHealingTable;
         public bool DamageTable;
         public bool ShowJobIcon;
         public bool ShowPercentage;
@@ -125,7 +127,8 @@ public sealed partial class MeterCanvas : IDisposable
 
     // ── Dynamic header height ─────────────────────────────────────────────────
     public static float GetEffectiveHeaderH(DisplayOptions opts)
-        => (opts.ShowTitleBar ? TitleBarH : 0f) + (opts.ShowEncounterTotal ? EncounterH : 0f);
+        => opts.DamageTable ? (opts.ShowTitleBar || opts.ShowEncounterTotal ? TitleBarH : 0f)
+            : (opts.ShowTitleBar ? TitleBarH : 0f) + (opts.ShowEncounterTotal ? EncounterH : 0f);
 
     // ── Group input ───────────────────────────────────────────────────────────
     public struct GroupData
@@ -249,6 +252,11 @@ public sealed partial class MeterCanvas : IDisposable
         float rowH   = opts.Style == WindowStyle.Minimal ? MinRowH : RowH;
         if (opts.DamageTable) { opts.ShowGroupHeaders = true; rowH = 25f; }
         float totalH = ComputeHeight(groups, session, rowH, opts.ShowGroupHeaders, effectiveHeaderH);
+        var healers = opts.DamageTable && opts.ShowHealingTable && session != null
+            ? session.Combatants.Values.Where(c => c.Type == CombatantType.PartyMember && c.GrossHealing > 0)
+                .OrderByDescending(c => c.GrossHealing).ToArray()
+            : Array.Empty<CombatantData>();
+        if (healers.Length > 0) totalH += GroupGap + GroupH + healers.Length * rowH;
         TotalHeight = totalH;
 
         int w = Math.Max(1, width);
@@ -269,7 +277,11 @@ public sealed partial class MeterCanvas : IDisposable
             foreach (var c in g.Combatants)
                 groupTotal += c.GetValue(metric, dur);
 
-        DrawEncounterHeader(canvas, session, w, metric, dur, isPinned, groupTotal, opts, effectiveHeaderH);
+        if (opts.DamageTable)
+        {
+            if (effectiveHeaderH > 0) DrawCompactHeader(canvas, session, w, dur, opts);
+        }
+        else DrawEncounterHeader(canvas, session, w, metric, dur, isPinned, groupTotal, opts, effectiveHeaderH);
         float y = effectiveHeaderH + DividerH;
 
         bool firstGroup = true;
@@ -338,6 +350,21 @@ public sealed partial class MeterCanvas : IDisposable
             Draw(canvas, "전투 기록이 없습니다.", w / 2f, msgY, FtSub, false, TextMuted, Align.Center);
         }
 
+        if (healers.Length > 0)
+        {
+            y += GroupGap;
+            float mid = y + GroupH / 2;
+            Draw(canvas, "회복량", LeftPad, mid, opts.TableFont, true, TextPrim, Align.Left);
+            DrawCells(canvas, HealingColumns, w, mid, opts);
+            y += GroupH;
+            double healing = healers.Sum(c => (double)c.GrossHealing);
+            foreach (var c in healers)
+            {
+                DrawHealingLine(canvas, c, w, y, rowH, dur, healing, (double)c.GrossHealing / healers[0].GrossHealing, opts);
+                _hitRows.Add((y, rowH, c));
+                y += rowH;
+            }
+        }
         _tex.Upload(_surface);
     }
 
@@ -523,6 +550,14 @@ public sealed partial class MeterCanvas : IDisposable
         Draw(canvas, chevron, LeftPad, midY, 10f, false,
              TextPrim.WithAlpha((byte)(collapsed ? 0xCC : 0xAA)), Align.Left);
 
+        if (opts.DamageTable)
+        {
+            Draw(canvas, group.Label, LeftPad + 14f, midY, opts.TableFont, true, TextPrim, Align.Left,
+                NameEnd(w - opts.ScrollbarW - RightPad) - LeftPad - 17f);
+            DrawCells(canvas, Columns, w, midY, opts);
+            return;
+        }
+
         // Group label + count
         using var gFont  = Font(FtMain, true);
         float labelW2    = gFont.MeasureText(group.Label);
@@ -531,12 +566,6 @@ public sealed partial class MeterCanvas : IDisposable
 
         // Top value — respects scrollbar margin
         float effW = w - opts.ScrollbarW;
-        if (opts.DamageTable)
-        {
-            for (int i = 0; i < Columns.Length; i++)
-                Draw(canvas, Columns[i], effW - RightPad - RightOffsets[i], midY, 12, true, TextPrim, Align.Right);
-            return;
-        }
         if (topVal > 0)
             Draw(canvas, FormatVal((long)topVal, metric), effW - RightPad, midY, FtSub, false, TextMuted, Align.Right);
     }
