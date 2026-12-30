@@ -377,8 +377,11 @@ public sealed partial class CombatTracker : IDisposable
     }
 
     // ── Framework tick ────────────────────────────────────────────────────────
+    private bool _disposed;
+
     private void OnFrameworkUpdate(IFramework fw)
     {
+        if (_disposed) return;
         var now           = DateTime.UtcNow;
         var localInCombat = _condition[ConditionFlag.InCombat];
 
@@ -1971,6 +1974,8 @@ public sealed partial class CombatTracker : IDisposable
     // ── Dispose ───────────────────────────────────────────────────────────────
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _framework.Update             -= OnFrameworkUpdate;
         _clientState.TerritoryChanged -= OnTerritoryChanged;
         _chatGui.ChatMessage          -= OnChatMessage;
