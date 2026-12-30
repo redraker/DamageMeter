@@ -44,7 +44,7 @@ public sealed class HistoryWindow : IDisposable
         ImGui.SetNextWindowSize(new Vector2(440, 400), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowBgAlpha(Config.Opacity);
 
-        if (!ImGui.Begin("Damage Meter — History###DamageMeterHistory", ref _isVisible))
+        if (!ImGui.Begin("피해량 미터기 — 기록###DamageMeterHistory", ref _isVisible))
         {
             ImGui.End();
             return;
@@ -64,22 +64,22 @@ public sealed class HistoryWindow : IDisposable
         if (active != null)
         {
             if (Tracker.IsLogKept(active))
-                ImGui.TextDisabled("Current fight's log will be kept.");
-            else if (ImGui.SmallButton("Keep current fight's log"))
+                ImGui.TextDisabled("현재 전투의 로그를 보관합니다.");
+            else if (ImGui.SmallButton("현재 전투 로그 보관"))
                 Tracker.KeepLog(active);
         }
 
-        ImGui.Checkbox("Recent", ref _showTemp);
+        ImGui.Checkbox("최근 전투", ref _showTemp);
         ImGui.SameLine();
-        ImGui.Checkbox("Saved", ref _showSaved);
+        ImGui.Checkbox("저장한 전투", ref _showSaved);
         ImGui.SameLine();
 
         if (PinnedSession != null)
         {
             ImGui.SameLine();
-            ImGui.TextColored(new Vector4(1f, 0.8f, 0.2f, 1f), $"Viewing: {PinnedSession.Id}");
+            ImGui.TextColored(new Vector4(1f, 0.8f, 0.2f, 1f), $"확인 중: {PinnedSession.Id}");
             ImGui.SameLine();
-            if (ImGui.SmallButton("Unpin"))
+            if (ImGui.SmallButton("고정 해제"))
                 PinnedSession = null;
         }
     }
@@ -93,7 +93,7 @@ public sealed class HistoryWindow : IDisposable
 
             if (_showSaved && Tracker.Store.SavedSessions.Count > 0)
             {
-                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "★ Saved");
+                ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "★ 저장됨");
                 ImGui.Separator();
                 DrawSessions(Tracker.Store.SavedSessions, ref idx, true);
                 ImGui.Spacing();
@@ -102,13 +102,13 @@ public sealed class HistoryWindow : IDisposable
             if (_showTemp && Tracker.Store.TempSessions.Count > 0)
             {
                 ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1f),
-                    $"Recent (max {Config.MaxTempHistory})");
+                    $"최근 전투 (최대 {Config.MaxTempHistory}개)");
                 ImGui.Separator();
                 DrawSessions(Tracker.Store.TempSessions, ref idx, false);
             }
 
             if (Tracker.Store.TempSessions.Count == 0 && Tracker.Store.SavedSessions.Count == 0)
-                ImGui.TextDisabled("No sessions recorded yet.");
+                ImGui.TextDisabled("기록된 전투가 없습니다.");
         }
         ImGui.EndChild();
     }
@@ -121,7 +121,7 @@ public sealed class HistoryWindow : IDisposable
             var s        = sessions[i];
             var selected = _selectedIndex == idx;
             var label    = s.IsSummary
-                ? $"Σ {s.ZoneName}  [{s.FormattedDuration}]  {s.PullCount} pulls  {s.StartTime.ToLocalTime():HH:mm}##sess_{idx}"
+                ? $"Σ {s.ZoneName}  [{s.FormattedDuration}]  {s.PullCount}회  {s.StartTime.ToLocalTime():HH:mm}##sess_{idx}"
                 : $"{s.ZoneName}  [{s.FormattedDuration}]  {s.StartTime.ToLocalTime():HH:mm}##sess_{idx}";
 
             if (s.IsSummary)
@@ -136,10 +136,10 @@ public sealed class HistoryWindow : IDisposable
             if (ImGui.IsItemHovered())
             {
                 ImGui.BeginTooltip();
-                ImGui.Text($"Zone: {s.ZoneName}");
-                ImGui.Text($"Started: {s.StartTime.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
-                ImGui.Text($"Duration: {s.FormattedDuration}");
-                ImGui.Text($"Players tracked: {s.Combatants.Count}");
+                ImGui.Text($"지역: {s.ZoneName}");
+                ImGui.Text($"시작: {s.StartTime.ToLocalTime():yyyy-MM-dd HH:mm:ss}");
+                ImGui.Text($"전투 시간: {s.FormattedDuration}");
+                ImGui.Text($"참가자: {s.Combatants.Count}명");
                 ImGui.EndTooltip();
             }
 
@@ -147,7 +147,7 @@ public sealed class HistoryWindow : IDisposable
             {
                 ImGui.Indent(8f);
 
-                if (ImGui.SmallButton($"View##v_{idx}"))
+                if (ImGui.SmallButton($"보기##v_{idx}"))
                 {
                     PinnedSession = s;
                     _plugin._mainWindow.IsVisible = true;
@@ -156,7 +156,7 @@ public sealed class HistoryWindow : IDisposable
                 if (!isSaved)
                 {
                     ImGui.SameLine();
-                    if (ImGui.SmallButton($"Save##save_{idx}"))
+                    if (ImGui.SmallButton($"저장##save_{idx}"))
                     {
                         Tracker.SaveSession(s);
                         _selectedIndex = -1;
@@ -167,19 +167,19 @@ public sealed class HistoryWindow : IDisposable
                 if (Tracker.IsLogKept(s))
                 {
                     ImGui.SameLine();
-                    ImGui.TextDisabled("log kept");
+                    ImGui.TextDisabled("로그 보관 중");
                 }
                 else if (Tracker.HasLog(s))
                 {
                     ImGui.SameLine();
-                    if (ImGui.SmallButton($"Keep log##keeplog_{idx}"))
+                    if (ImGui.SmallButton($"로그 보관##keeplog_{idx}"))
                         Tracker.KeepLog(s);
                 }
 
                 ImGui.SameLine();
                 ImGui.PushStyleColor(ImGuiCol.Button,        new Vector4(0.6f, 0.1f, 0.1f, 1f));
                 ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.8f, 0.2f, 0.2f, 1f));
-                bool deleted = ImGui.SmallButton($"Delete##del_{idx}");
+                bool deleted = ImGui.SmallButton($"삭제##del_{idx}");
                 ImGui.PopStyleColor(2);
 
                 ImGui.Unindent(8f);

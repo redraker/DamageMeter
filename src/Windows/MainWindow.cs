@@ -123,8 +123,8 @@ public sealed class MainWindow : IDisposable
         ImGui.PushStyleColor(ImGuiCol.ButtonActive,    0xFF3A3A70);
 
         // Fixed button widths so layout is predictable regardless of window size
-        const float BtnLive     = 54f;   // "← Live" — only shown when a historical session is pinned
-        const float BtnView     = 44f;   // "Chart" / "Graph" — each
+        const float BtnLive     = 54f;   // "← 실시간" — only shown when a historical session is pinned
+        const float BtnView     = 44f;   // "막대" / "그래프" — each
         const float BtnHistory  = 62f;
         const float BtnSettings = 68f;
         const float BtnSpacing  =  4f;
@@ -141,32 +141,32 @@ public sealed class MainWindow : IDisposable
 
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 4f);
 
-        // "← Live" appears only when the History window has pinned a past session
+        // "← 실시간" appears only when the History window has pinned a past session
         // for viewing. Clicking it returns the main meter to the live data stream.
         // Amber-colored so it stands out as a "you are in a non-default state" cue.
         if (pinnedHistory)
         {
             ImGui.PushStyleColor(ImGuiCol.Button,        0xFF1A66C8);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, 0xFF2A88E0);
-            if (ImGui.Button("\u2190 Live##tb", new Vector2(BtnLive, 0)))
+            if (ImGui.Button("← 실시간##tb", new Vector2(BtnLive, 0)))
                 _plugin._historyWindow.ClearPin();
             ImGui.PopStyleColor(2);
             ImGui.SameLine(0, BtnSpacing);
         }
 
         // Chart / Graph view toggle — push a highlighted color when active.
-        DrawViewToggleButton("Chart##tb", ViewMode.Chart, BtnView);
+        DrawViewToggleButton("막대##tb", ViewMode.Chart, BtnView);
         ImGui.SameLine(0, BtnSpacing);
-        DrawViewToggleButton("Graph##tb", ViewMode.Graph, BtnView);
+        DrawViewToggleButton("그래프##tb", ViewMode.Graph, BtnView);
 
         ImGui.SameLine(0, BtnSpacing);
         ImGui.SetNextItemWidth(Math.Max(40f, comboW));
-        if (ImGui.BeginCombo("##MeterType", Config.CurrentMeter.DisplayName()))
+        if (ImGui.BeginCombo("##MeterType", Config.CurrentMeter.KoreanLabel()))
         {
             foreach (MeterType mt in Enum.GetValues<MeterType>())
             {
                 var selected = mt == Config.CurrentMeter;
-                if (ImGui.Selectable(mt.DisplayName(), selected))
+                if (ImGui.Selectable(mt.KoreanLabel(), selected))
                 {
                     Config.CurrentMeter = mt;
                     _plugin.SaveConfig();
@@ -177,11 +177,11 @@ public sealed class MainWindow : IDisposable
         }
 
         ImGui.SameLine(0, BtnSpacing);
-        if (ImGui.Button("History##tb", new Vector2(BtnHistory, 0)))
+        if (ImGui.Button("기록##tb", new Vector2(BtnHistory, 0)))
             _plugin._historyWindow.IsVisible = !_plugin._historyWindow.IsVisible;
 
         ImGui.SameLine(0, BtnSpacing);
-        if (ImGui.Button("Settings##tb", new Vector2(BtnSettings, 0)))
+        if (ImGui.Button("설정##tb", new Vector2(BtnSettings, 0)))
             _plugin._settingsWindow.IsVisible = !_plugin._settingsWindow.IsVisible;
 
         ImGui.PopStyleColor(5);
@@ -226,9 +226,9 @@ public sealed class MainWindow : IDisposable
             var friendly = _frameSession.GetSortedByType(metric, CombatantType.FriendlyPlayer);
             var enemies  = _frameSession.GetSortedByType(metric, CombatantType.Enemy);
 
-            if (party.Count    > 0) groups.Add(new MeterCanvas.GroupData { Label = "Party",    Combatants = party,    Accent = MeterCanvas.GroupAccent(CombatantType.PartyMember) });
-            if (friendly.Count > 0 && Config.ShowFriendlyGroup) groups.Add(new MeterCanvas.GroupData { Label = "Friendly", Combatants = friendly, Accent = MeterCanvas.GroupAccent(CombatantType.FriendlyPlayer) });
-            if (enemies.Count  > 0 && Config.ShowEnemyGroup)    groups.Add(new MeterCanvas.GroupData { Label = "Enemies",  Combatants = enemies,  Accent = MeterCanvas.GroupAccent(CombatantType.Enemy) });
+            if (party.Count    > 0) groups.Add(new MeterCanvas.GroupData { Label = "파티",    Combatants = party,    Accent = MeterCanvas.GroupAccent(CombatantType.PartyMember) });
+            if (friendly.Count > 0 && Config.ShowFriendlyGroup) groups.Add(new MeterCanvas.GroupData { Label = "아군", Combatants = friendly, Accent = MeterCanvas.GroupAccent(CombatantType.FriendlyPlayer) });
+            if (enemies.Count  > 0 && Config.ShowEnemyGroup)    groups.Add(new MeterCanvas.GroupData { Label = "적",  Combatants = enemies,  Accent = MeterCanvas.GroupAccent(CombatantType.Enemy) });
 
             if (groups.Count == 0 && _frameSession.Combatants.Count > 0)
             {
@@ -236,7 +236,7 @@ public sealed class MainWindow : IDisposable
                 if (all.Count == 0)
                     all = _frameSession.Combatants.Values.OrderByDescending(c => c.GetValue(metric, dur)).ToList();
                 if (all.Count > 0)
-                    groups.Add(new MeterCanvas.GroupData { Label = "Combatants", Combatants = all, Accent = MeterCanvas.GroupAccent(CombatantType.Unknown) });
+                    groups.Add(new MeterCanvas.GroupData { Label = "전투 참가자", Combatants = all, Accent = MeterCanvas.GroupAccent(CombatantType.Unknown) });
             }
         }
 
@@ -278,7 +278,7 @@ public sealed class MainWindow : IDisposable
         }
         _scrollY = Math.Clamp(_scrollY, 0f, _maxScroll);
 
-        if (!_meter.Handle.HasValue) { ImGui.TextDisabled("Rendering…"); return; }
+        if (!_meter.Handle.HasValue) { ImGui.TextDisabled("그리는 중…"); return; }
 
         _imgOrigin = ImGui.GetCursorScreenPos();
 
@@ -411,7 +411,7 @@ public sealed class MainWindow : IDisposable
 
         if (session == null || session.Combatants.Count == 0)
         {
-            var msg = "No data to graph.";
+            var msg = "그래프로 표시할 데이터가 없습니다.";
             var sz  = ImGui.CalcTextSize(msg);
             dl.AddText(bodyTL + (bodySize - sz) * 0.5f, 0xFF808080, msg);
             ImGui.Dummy(bodySize);
@@ -421,7 +421,7 @@ public sealed class MainWindow : IDisposable
         var dur = session.DurationSeconds;
         if (dur < 1.0)
         {
-            var msg = "Fight too short to graph (need ≥ 1s).";
+            var msg = "그래프를 표시하려면 1초 이상의 전투 기록이 필요합니다.";
             var sz  = ImGui.CalcTextSize(msg);
             dl.AddText(bodyTL + (bodySize - sz) * 0.5f, 0xFF808080, msg);
             ImGui.Dummy(bodySize);
@@ -436,7 +436,7 @@ public sealed class MainWindow : IDisposable
         bool isHealBased   = metric == MeterType.HealingDone || metric == MeterType.HPS;
         if (!isDamageBased && !isHealBased)
         {
-            var msg = $"Graph not supported for '{metric.DisplayName()}' yet.\nPick Damage Dealt / DPS / Healing Done / HPS.";
+            var msg = $"'{metric.KoreanLabel()}' 지표는 아직 그래프를 지원하지 않습니다.\n가한 피해량, DPS, 회복량 또는 HPS를 선택하세요.";
             var sz  = ImGui.CalcTextSize(msg);
             dl.AddText(bodyTL + (bodySize - sz) * 0.5f, 0xFFA0A0A0, msg);
             ImGui.Dummy(bodySize);
@@ -453,7 +453,7 @@ public sealed class MainWindow : IDisposable
 
         if (combatants.Count == 0)
         {
-            var msg = "No combatants with " + (isDamageBased ? "damage" : "healing") + " yet.";
+            var msg = "아직 " + (isDamageBased ? "피해를 준" : "회복한") + " 참가자가 없습니다.";
             var sz  = ImGui.CalcTextSize(msg);
             dl.AddText(bodyTL + (bodySize - sz) * 0.5f, 0xFF808080, msg);
             ImGui.Dummy(bodySize);
@@ -579,7 +579,7 @@ public sealed class MainWindow : IDisposable
         if (_detailSession == null
             || !_detailSession.Combatants.TryGetValue(_detailEntityId, out var c))
         {
-            ImGui.Text("No data available.");
+            ImGui.Text("데이터가 없습니다.");
             ImGui.EndPopup();
             return;
         }
@@ -592,10 +592,10 @@ public sealed class MainWindow : IDisposable
         ImGui.TextColored(new Vector4(1f, 1f, 0.6f, 1f), displayName);
         var typeLabel = c.Type switch
         {
-            CombatantType.PartyMember    => "Party Member",
-            CombatantType.FriendlyPlayer => "Friendly Player",
-            CombatantType.Enemy          => "Enemy",
-            _                            => "Unknown"
+            CombatantType.PartyMember    => "파티원",
+            CombatantType.FriendlyPlayer => "아군",
+            CombatantType.Enemy          => "적",
+            _                            => "알 수 없음"
         };
         ImGui.TextDisabled($"{typeLabel}   ●   {_detailSession.FormattedDuration}");
         ImGui.EndGroup();
@@ -603,38 +603,38 @@ public sealed class MainWindow : IDisposable
         ImGui.Separator();
 
         // ── Stat summary ──────────────────────────────────────────────────────
-        ImGui.TextColored(new Vector4(1f,   0.4f, 0.4f, 1f), $"DMG  {FormatNumber(c.TotalDamageDealt)}");
+        ImGui.TextColored(new Vector4(1f,   0.4f, 0.4f, 1f), $"피해 {FormatNumber(c.TotalDamageDealt)}");
         ImGui.SameLine(0, 20);
-        ImGui.TextColored(new Vector4(0.3f, 0.8f, 0.3f, 1f), $"HEAL {FormatNumber(c.TotalHealingDone)}");
+        ImGui.TextColored(new Vector4(0.3f, 0.8f, 0.3f, 1f), $"회복 {FormatNumber(c.TotalHealingDone)}");
         ImGui.SameLine(0, 20);
-        ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.3f, 1f), $"OHEAL {FormatNumber(c.TotalOverhealingDone)}");
+        ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.3f, 1f), $"초과 {FormatNumber(c.TotalOverhealingDone)}");
         ImGui.SameLine(0, 20);
-        ImGui.TextColored(new Vector4(0.5f, 0.7f, 1f,   1f), $"TAKEN {FormatNumber(c.TotalDamageTaken)}");
+        ImGui.TextColored(new Vector4(0.5f, 0.7f, 1f,   1f), $"받은 피해 {FormatNumber(c.TotalDamageTaken)}");
         ImGui.TextDisabled($"DPS {FormatNumber((long)c.GetDps(dur))}/s   HPS {FormatNumber((long)c.GetHps(dur))}/s"
-                         + (c.Deaths > 0 ? $"   Deaths {c.Deaths}" : ""));
+                         + (c.Deaths > 0 ? $"   사망 {c.Deaths}" : ""));
 
         ImGui.Separator();
 
         // ── Tabs ──────────────────────────────────────────────────────────────
         if (ImGui.BeginTabBar("##DetailTabs"))
         {
-            if (ImGui.BeginTabItem($"Damage Dealt ({c.DamageByAbility.Count})"))
+            if (ImGui.BeginTabItem($"가한 피해량 ({c.DamageByAbility.Count})"))
             {
                 DrawAbilityTable(c.DamageByAbility, c.TotalDamageDealt, dur, "DPS", showOverheal: false);
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem($"Healing Done ({c.HealingByAbility.Count})"))
+            if (ImGui.BeginTabItem($"회복량 ({c.HealingByAbility.Count})"))
             {
                 DrawAbilityTable(c.HealingByAbility, c.TotalHealingDone, dur, "HPS", showOverheal: true);
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem($"Damage Taken ({c.DamageTakenByAbility.Count})"))
+            if (ImGui.BeginTabItem($"받은 피해량 ({c.DamageTakenByAbility.Count})"))
             {
                 DrawAbilityTable(c.DamageTakenByAbility, c.TotalDamageTaken, dur, "DTPS", showOverheal: false, showCrit: false);
                 ImGui.EndTabItem();
             }
             var deaths = _detailSession.Deaths.Where(d => d.EntityId == c.EntityId).ToList();
-            if (deaths.Count > 0 && ImGui.BeginTabItem($"Deaths ({deaths.Count})"))
+            if (deaths.Count > 0 && ImGui.BeginTabItem($"사망 ({deaths.Count})"))
             {
                 DrawDeathRecaps(deaths);
                 ImGui.EndTabItem();
@@ -649,7 +649,7 @@ public sealed class MainWindow : IDisposable
         Dictionary<uint, AbilityStats> abilities, long grandTotal,
         double durationSeconds, string perSecLabel, bool showOverheal, bool showCrit = true)
     {
-        if (abilities.Count == 0) { ImGui.TextDisabled("No data recorded."); return; }
+        if (abilities.Count == 0) { ImGui.TextDisabled("기록이 없습니다."); return; }
 
         var sorted = abilities.Values.OrderByDescending(a => a.TotalAmount).ToList();
 
@@ -666,16 +666,16 @@ public sealed class MainWindow : IDisposable
             new Vector2(0, 380f))) return;
 
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("Ability",     ImGuiTableColumnFlags.WidthStretch, 3.0f);
-        ImGui.TableSetupColumn("Hits",        ImGuiTableColumnFlags.WidthStretch, 0.6f);
-        ImGui.TableSetupColumn("Total",       ImGuiTableColumnFlags.WidthStretch, 1.0f);
+        ImGui.TableSetupColumn("기술",     ImGuiTableColumnFlags.WidthStretch, 3.0f);
+        ImGui.TableSetupColumn("횟수",        ImGuiTableColumnFlags.WidthStretch, 0.6f);
+        ImGui.TableSetupColumn("합계",       ImGuiTableColumnFlags.WidthStretch, 1.0f);
         ImGui.TableSetupColumn(perSecLabel,   ImGuiTableColumnFlags.WidthStretch, 0.9f);
-        ImGui.TableSetupColumn("Avg",         ImGuiTableColumnFlags.WidthStretch, 0.9f);
-        ImGui.TableSetupColumn("Min",         ImGuiTableColumnFlags.WidthStretch, 0.8f);
-        ImGui.TableSetupColumn("Max",         ImGuiTableColumnFlags.WidthStretch, 0.9f);
-        if (showOverheal) ImGui.TableSetupColumn("Overheal", ImGuiTableColumnFlags.WidthStretch, 1.1f);
-        if (showCrit)                  ImGui.TableSetupColumn("Crit%", ImGuiTableColumnFlags.WidthStretch, 0.6f);
-        if (showCrit && !showOverheal) ImGui.TableSetupColumn("DH%",   ImGuiTableColumnFlags.WidthStretch, 0.6f);
+        ImGui.TableSetupColumn("평균",         ImGuiTableColumnFlags.WidthStretch, 0.9f);
+        ImGui.TableSetupColumn("최소",         ImGuiTableColumnFlags.WidthStretch, 0.8f);
+        ImGui.TableSetupColumn("최대",         ImGuiTableColumnFlags.WidthStretch, 0.9f);
+        if (showOverheal) ImGui.TableSetupColumn("초과 회복", ImGuiTableColumnFlags.WidthStretch, 1.1f);
+        if (showCrit)                  ImGui.TableSetupColumn("극대화%", ImGuiTableColumnFlags.WidthStretch, 0.6f);
+        if (showCrit && !showOverheal) ImGui.TableSetupColumn("직격%",   ImGuiTableColumnFlags.WidthStretch, 0.6f);
         ImGui.TableHeadersRow();
 
         foreach (var a in sorted)
@@ -736,11 +736,11 @@ public sealed class MainWindow : IDisposable
         {
             var at = TimeSpan.FromMilliseconds(d.TickMs);
             ImGui.TextColored(new Vector4(1f, 0.45f, 0.45f, 1f),
-                $"Died at {(int)at.TotalMinutes}:{at.Seconds:D2}"
+                $"{(int)at.TotalMinutes}:{at.Seconds:D2} 사망"
                 + (string.IsNullOrEmpty(d.Killer) ? "" : $"  —  {d.Killer}"));
             if (d.Events.Count == 0)
             {
-                ImGui.TextDisabled("  Nothing recorded in the last 12 s.");
+                ImGui.TextDisabled("  지난 12초 동안 기록이 없습니다.");
             }
             foreach (var e in d.Events)
             {

@@ -65,15 +65,15 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CmdMain, new Dalamud.Game.Command.CommandInfo(OnMainCommand)
         {
-            HelpMessage = "Toggle the Damage Meter window."
+            HelpMessage = "피해량 미터기 창을 열거나 닫습니다."
         });
         CommandManager.AddHandler(CmdHistory, new Dalamud.Game.Command.CommandInfo(OnHistoryCommand)
         {
-            HelpMessage = "Open the Damage Meter session history."
+            HelpMessage = "전투 기록을 엽니다."
         });
         CommandManager.AddHandler(CmdSettings, new Dalamud.Game.Command.CommandInfo(OnSettingsCommand)
         {
-            HelpMessage = "Open Damage Meter settings."
+            HelpMessage = "피해량 미터기 설정을 엽니다."
         });
 
         PluginInterface.UiBuilder.Draw          += OnDraw;

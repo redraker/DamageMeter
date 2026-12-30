@@ -29,7 +29,7 @@ public sealed class SettingsWindow : IDisposable
         ImGui.SetNextWindowSize(new Vector2(440, 520), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowBgAlpha(0.95f);
 
-        if (!ImGui.Begin("Damage Meter — Settings###DamageMeterSettings", ref _isVisible))
+        if (!ImGui.Begin("피해량 미터기 — 설정###DamageMeterSettings", ref _isVisible))
         {
             ImGui.End();
             return;
@@ -37,12 +37,12 @@ public sealed class SettingsWindow : IDisposable
 
         if (ImGui.BeginTabBar("##SettingsTabs"))
         {
-            if (ImGui.BeginTabItem("Display"))    { DrawDisplayTab();    ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("Filters"))    { DrawFiltersTab();    ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("Bar Colors")) { DrawColorsTab();     ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("Window"))     { DrawWindowTab();     ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("History"))    { DrawHistoryTab();    ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("Accuracy"))   { DrawAccuracyTab();   ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("표시"))    { DrawDisplayTab();    ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("필터"))    { DrawFiltersTab();    ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("막대 색상")) { DrawColorsTab();     ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("창"))     { DrawWindowTab();     ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("기록"))    { DrawHistoryTab();    ImGui.EndTabItem(); }
+            if (ImGui.BeginTabItem("집계 방식"))   { DrawAccuracyTab();   ImGui.EndTabItem(); }
             ImGui.EndTabBar();
         }
 
@@ -52,11 +52,11 @@ public sealed class SettingsWindow : IDisposable
     // ── Display tab ───────────────────────────────────────────────────────────
     private void DrawDisplayTab()
     {
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Name Display");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "이름 표시");
         ImGui.Separator();
 
         var showFull = Config.ShowFullName;
-        if (ImGui.Checkbox("Full player names", ref showFull))
+        if (ImGui.Checkbox("전체 이름 표시", ref showFull))
         {
             Config.ShowFullName = showFull;
             Save();
@@ -65,64 +65,64 @@ public sealed class SettingsWindow : IDisposable
         using (new DisabledScope(Config.ShowFullName))
         {
             ImGui.SameLine(200);
-            ImGui.TextDisabled("(disabled when full names on)");
+            ImGui.TextDisabled("(전체 이름 표시 시 비활성화)");
         }
 
         var initOnly = !Config.ShowFullName;
-        if (ImGui.Checkbox("Initials only  (e.g. T.M.)", ref initOnly))
+        if (ImGui.Checkbox("이니셜만 표시 (예: T.M.)", ref initOnly))
         {
             Config.ShowFullName = !initOnly;
             Save();
         }
 
         var showSvr = Config.ShowPlayerServer;
-        if (ImGui.Checkbox("Show @Server suffix", ref showSvr))
+        if (ImGui.Checkbox("이름 뒤에 @서버 표시", ref showSvr))
         {
             Config.ShowPlayerServer = showSvr;
             Save();
         }
 
         var showIcon = Config.ShowJobIcon;
-        if (ImGui.Checkbox("Show job icon", ref showIcon))
+        if (ImGui.Checkbox("직업 아이콘 표시", ref showIcon))
         {
             Config.ShowJobIcon = showIcon;
             Save();
         }
 
         var showOverheal = Config.ShowOverhealOnHealingBar;
-        if (ImGui.Checkbox("Show overheal on healing bars", ref showOverheal))
+        if (ImGui.Checkbox("회복 막대에 초과 회복량 표시", ref showOverheal))
         {
             Config.ShowOverhealOnHealingBar = showOverheal;
             Save();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Healing Done / HPS bars: green = effective healing, yellow = overheal.");
+            ImGui.SetTooltip("회복량과 HPS 막대에서 초록색은 유효 회복량, 노란색은 초과 회복량입니다.");
 
         ImGui.Spacing();
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Values");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "수치");
         ImGui.Separator();
 
         var showVal = Config.ShowFullValues;
-        if (ImGui.Checkbox("Show full numeric value", ref showVal))
+        if (ImGui.Checkbox("숫자 생략 없이 표시", ref showVal))
         {
             Config.ShowFullValues = showVal;
             Save();
         }
 
         var showPct = Config.ShowPercentage;
-        if (ImGui.Checkbox("Show % of group total", ref showPct))
+        if (ImGui.Checkbox("그룹 합계 대비 비율 표시", ref showPct))
         {
             Config.ShowPercentage = showPct;
             Save();
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Row");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "행");
         ImGui.Separator();
 
         var rowH = Config.RowHeight;
         ImGui.SetNextItemWidth(200);
-        if (ImGui.SliderFloat("Row height (px)", ref rowH, 16f, 40f))
+        if (ImGui.SliderFloat("행 높이 (px)", ref rowH, 16f, 40f))
         {
             Config.RowHeight = rowH;
             Save();
@@ -132,43 +132,43 @@ public sealed class SettingsWindow : IDisposable
     // ── Filters tab ───────────────────────────────────────────────────────────
     private void DrawFiltersTab()
     {
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Groups");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "그룹");
         ImGui.Separator();
 
         var showEnemy = Config.ShowEnemyGroup;
-        if (ImGui.Checkbox("Show enemy group", ref showEnemy))
+        if (ImGui.Checkbox("적 그룹 표시", ref showEnemy))
         {
             Config.ShowEnemyGroup = showEnemy;
             Save();
         }
 
         var showFriendly = Config.ShowFriendlyGroup;
-        if (ImGui.Checkbox("Show friendly (non-party) group", ref showFriendly))
+        if (ImGui.Checkbox("파티 외 아군 그룹 표시", ref showFriendly))
         {
             Config.ShowFriendlyGroup = showFriendly;
             Save();
         }
 
         var showGroupHeaders = Config.ShowGroupHeaders;
-        if (ImGui.Checkbox("Show group accordion headers", ref showGroupHeaders))
+        if (ImGui.Checkbox("그룹 접기 및 펼치기 표시", ref showGroupHeaders))
         {
             Config.ShowGroupHeaders = showGroupHeaders;
             Save();
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Header");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "머리글");
         ImGui.Separator();
 
         var showTitleBar = Config.ShowTitleBar;
-        if (ImGui.Checkbox("Show title bar (\"DAMAGE METER\" strip)", ref showTitleBar))
+        if (ImGui.Checkbox("제목 표시줄 보기", ref showTitleBar))
         {
             Config.ShowTitleBar = showTitleBar;
             Save();
         }
 
         var showTotal = Config.ShowEncounterTotal;
-        if (ImGui.Checkbox("Show total stat line in encounter header", ref showTotal))
+        if (ImGui.Checkbox("전투 머리글에 합계 표시", ref showTotal))
         {
             Config.ShowEncounterTotal = showTotal;
             Save();
@@ -178,14 +178,14 @@ public sealed class SettingsWindow : IDisposable
     // ── Colors tab ────────────────────────────────────────────────────────────
     private void DrawColorsTab()
     {
-        ImGui.TextWrapped("Click a color swatch to edit. Colors apply to bar fill for each meter type.");
+        ImGui.TextWrapped("색상을 클릭하면 지표별 막대 색상을 변경할 수 있습니다.");
         ImGui.Spacing();
 
         foreach (MeterType mt in Enum.GetValues<MeterType>())
         {
             var current = Config.GetBarColor(mt);
             var vec = ImGui.ColorConvertU32ToFloat4(current);
-            if (ImGui.ColorEdit4(mt.DisplayName() + "##col_" + mt, ref vec,
+            if (ImGui.ColorEdit4(mt.KoreanLabel() + "##col_" + mt, ref vec,
                 ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreview))
             {
                 Config.BarColors[mt] = ImGui.ColorConvertFloat4ToU32(vec);
@@ -197,13 +197,13 @@ public sealed class SettingsWindow : IDisposable
     // ── Window tab ────────────────────────────────────────────────────────────
     private void DrawWindowTab()
     {
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Style");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "모양");
         ImGui.Separator();
 
         foreach (WindowStyle style in Enum.GetValues<WindowStyle>())
         {
             var selected = Config.Style == style;
-            if (ImGui.RadioButton(style.ToString(), selected))
+            if (ImGui.RadioButton(style switch { WindowStyle.Classic => "고전", WindowStyle.Minimal => "간결", WindowStyle.Modern => "현대", _ => style.ToString() }, selected))
             {
                 Config.Style = style;
                 Save();
@@ -211,11 +211,11 @@ public sealed class SettingsWindow : IDisposable
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "Behaviour");
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "동작");
         ImGui.Separator();
 
         var locked = Config.LockWindow;
-        if (ImGui.Checkbox("Lock window (no move / resize)", ref locked))
+        if (ImGui.Checkbox("창 잠금 (이동 및 크기 조절 방지)", ref locked))
         {
             Config.LockWindow = locked;
             Save();
@@ -223,7 +223,7 @@ public sealed class SettingsWindow : IDisposable
 
         var opacity = Config.Opacity;
         ImGui.SetNextItemWidth(200);
-        if (ImGui.SliderFloat("Opacity", ref opacity, 0.2f, 1f))
+        if (ImGui.SliderFloat("불투명도", ref opacity, 0.2f, 1f))
         {
             Config.Opacity = opacity;
             Save();
@@ -234,43 +234,43 @@ public sealed class SettingsWindow : IDisposable
     private void DrawAccuracyTab()
     {
         ImGui.TextWrapped(
-            "When several DoTs (or HoTs) sit on one target, the server usually sends their damage as one " +
-            "combined number. This chooses how that number is shared out. Direct hits are identical in both.");
+            "대상 하나에 지속 피해나 지속 회복 효과가 여러 개 있으면 서버는 보통 합계만 전송합니다. " +
+            "합계 배분 방식을 선택하세요. 직접 공격은 두 방식에서 동일합니다.");
         ImGui.Spacing();
 
         var mode = (int)Config.DataMode;
-        if (ImGui.RadioButton("DamageMeter - the game's real numbers", ref mode, (int)DataMode.DamageMeter))
+        if (ImGui.RadioButton("DamageMeter - 서버 수치 기준", ref mode, (int)DataMode.DamageMeter))
         { Config.DataMode = DataMode.DamageMeter; Save(); }
         ImGui.Indent();
-        ImGui.TextDisabled("Every combined tick is split between the DoTs on the target. The totals are exactly what the server dealt.");
+        ImGui.TextDisabled("대상에게 적용된 지속 피해 효과에 합산 수치를 배분합니다. 총합은 서버에서 처리한 피해량과 일치합니다.");
         ImGui.Unindent();
         ImGui.Spacing();
 
-        if (ImGui.RadioButton("ACT-compatible - match ACT", ref mode, (int)DataMode.Act))
+        if (ImGui.RadioButton("ACT 호환 - ACT 수치 기준", ref mode, (int)DataMode.Act))
         { Config.DataMode = DataMode.Act; Save(); }
         ImGui.Indent();
-        ImGui.TextDisabled("Uses ACT's own DoT/HoT estimate (FFXIV_ACT_Plugin 3.0.3.7), so numbers line up with ACT,");
-        ImGui.TextDisabled("the raiding standard. ACT's estimates don't have to add up to what the server actually dealt.");
+        ImGui.TextDisabled("ACT의 지속 피해 및 회복 추정 방식(FFXIV_ACT_Plugin 3.0.3.7)을 사용합니다.");
+        ImGui.TextDisabled("ACT의 추정값 합계는 서버에서 처리한 실제 수치와 다를 수 있습니다.");
         ImGui.Unindent();
         ImGui.Spacing();
 
         if (_plugin.Tracker.ActError is { } err)
-            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), $"ACT-compatible mode is unavailable: {err}");
+            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), $"ACT 호환 모드를 사용할 수 없습니다. {err}");
         ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1f),
-            "Both are recorded for every fight, so switching re-reads past fights too " +
-            "(fights from before version 0.4.0 only have the DamageMeter numbers).");
+            "전투마다 두 방식으로 기록하므로 전환하면 이전 전투에도 적용됩니다. " +
+            "(0.4.0 이전 기록은 DamageMeter 수치만 제공합니다.)");
     }
 
     private void DrawHistoryTab()
     {
         ImGui.TextWrapped(
-            "Recent sessions are kept automatically up to the limit below. " +
-            "When full, the oldest is deleted. Manually saved sessions are never pruned.");
+            "아래에 지정한 개수만큼 최근 전투를 자동 저장합니다. " +
+            "한도에 도달하면 가장 오래된 전투부터 삭제합니다. 직접 저장한 전투는 유지됩니다.");
         ImGui.Spacing();
 
         var maxH = Config.MaxTempHistory;
         ImGui.SetNextItemWidth(150);
-        if (ImGui.SliderInt("Max recent sessions", ref maxH, 1, 50))
+        if (ImGui.SliderInt("최근 전투 보관 한도", ref maxH, 1, 50))
         {
             Config.MaxTempHistory = maxH;
             Save();
@@ -278,22 +278,22 @@ public sealed class SettingsWindow : IDisposable
 
         var keepLogs = Config.CombatLogKeep;
         ImGui.SetNextItemWidth(150);
-        if (ImGui.SliderInt("Combat logs kept", ref keepLogs, 1, 50))
+        if (ImGui.SliderInt("전투 로그 보관 개수", ref keepLogs, 1, 50))
         {
             Config.CombatLogKeep = keepLogs;
             Save();
         }
-        ImGui.TextDisabled("Older replay logs are deleted. \"Keep log\" in History (or saving a session) keeps one forever.");
+        ImGui.TextDisabled("오래된 전투 로그는 삭제됩니다. 기록에서 로그 보관을 선택하거나 전투를 저장하면 계속 보관됩니다.");
 
         ImGui.Spacing();
         ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1f),
-            $"Stored: {_plugin.Tracker.Store.TempSessions.Count} recent, " +
-            $"{_plugin.Tracker.Store.SavedSessions.Count} saved.");
+            $"보관 중인 최근 전투 {_plugin.Tracker.Store.TempSessions.Count}개, " +
+            $"직접 저장한 전투 {_plugin.Tracker.Store.SavedSessions.Count}개");
 
         ImGui.Spacing();
         ImGui.PushStyleColor(ImGuiCol.Button,        new Vector4(0.6f, 0.1f, 0.1f, 1f));
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.8f, 0.2f, 0.2f, 1f));
-        if (ImGui.Button("Clear ALL recent sessions"))
+        if (ImGui.Button("최근 전투 모두 삭제"))
         {
             _plugin.Tracker.Store.TempSessions.Clear();
             _plugin.Tracker.SaveStore();

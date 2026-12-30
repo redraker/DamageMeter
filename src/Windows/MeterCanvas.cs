@@ -21,7 +21,7 @@ namespace DamageMeter.Windows;
 public sealed class MeterCanvas : IDisposable
 {
     // ── Section heights ───────────────────────────────────────────────────────
-    public  const float TitleBarH  = 28f;  // exposed: "DAMAGE METER" title strip
+    public  const float TitleBarH  = 28f;  // exposed: "피해량 미터기" title strip
     private const float EncounterH = 64f;  // encounter info — centered single line
     public  const float HeaderH    = TitleBarH + EncounterH; // 92px total header
     private const float DividerH   =  1f;
@@ -329,7 +329,7 @@ public sealed class MeterCanvas : IDisposable
         if (firstGroup)
         {
             float msgY = effectiveHeaderH + DividerH + 24f;
-            Draw(canvas, "No encounter data yet.", w / 2f, msgY, FtSub, false, TextMuted, Align.Center);
+            Draw(canvas, "전투 기록이 없습니다.", w / 2f, msgY, FtSub, false, TextMuted, Align.Center);
         }
 
         _tex.Upload(_surface);
@@ -419,9 +419,9 @@ public sealed class MeterCanvas : IDisposable
 
             float titleMidY = TitleBarH * 0.5f + 1f;
             if (!isMinimal)
-                Draw(canvas, "DAMAGE METER", w * 0.5f, titleMidY, 11f, true, new SKColor(0xD8, 0xC4, 0xC6, 0xCC), Align.Center);
+                Draw(canvas, "피해량 미터기", w * 0.5f, titleMidY, 11f, true, new SKColor(0xD8, 0xC4, 0xC6, 0xCC), Align.Center);
             if (isPinned)
-                Draw(canvas, "PINNED", w - 6f, titleMidY, FtSub, true, new SKColor(0xFF, 0xCC, 0x44, 0xFF), Align.Right);
+                Draw(canvas, "고정", w - 6f, titleMidY, FtSub, true, new SKColor(0xFF, 0xCC, 0x44, 0xFF), Align.Right);
 
             // Bottom border of title bar
             _p.Color = new SKColor(0x38, 0x28, 0x2A, 0xFF);
@@ -453,7 +453,7 @@ public sealed class MeterCanvas : IDisposable
 
         if (session == null)
         {
-            Draw(canvas, "Waiting for combat…", w / 2f, encY + EncounterH * 0.65f, FtMain, false, TextMuted, Align.Center);
+            Draw(canvas, "전투 대기 중…", w / 2f, encY + EncounterH * 0.65f, FtMain, false, TextMuted, Align.Center);
             return;
         }
 
@@ -466,7 +466,7 @@ public sealed class MeterCanvas : IDisposable
         Draw(canvas, statusDot,        cx - 4f, subY, 9f,    false, dotCol,    Align.Right);
         Draw(canvas, session.ZoneName, cx,      subY, FtZone, false, TextMuted, Align.Left);
 
-        string metricLabel = $"Total {metric.DisplayName()}:";
+        string metricLabel = $"총 {metric.KoreanLabel()}:";
         string bigVal      = groupTotal > 0 ? FormatVal((long)groupTotal, metric) : "—";
         string timerStr    = $"  ({session.FormattedDuration})";
 
@@ -1094,8 +1094,8 @@ public sealed class MeterCanvas : IDisposable
 
     private static SKFont Font(float sz, bool bold) =>
         bold
-            ? new SKFont(SKTypeface.FromFamilyName(null, SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright), sz)
-            : new SKFont(SKTypeface.Default, sz);
+            ? new SKFont(SKTypeface.FromFamilyName("Malgun Gothic", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright), sz)
+            : new SKFont(SKTypeface.FromFamilyName("Malgun Gothic"), sz);
 
     // ── Color helpers ─────────────────────────────────────────────────────────
     private static SKColor GetRoleColor(byte jobId)
