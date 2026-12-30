@@ -256,7 +256,18 @@ public sealed class MainWindow : IDisposable
         if (_frameSession != null)
         {
             var party    = _frameSession.GetSortedByType(metric, CombatantType.PartyMember);
-            if (_overlayFrame) party = party.OrderByDescending(c => c.ExternalDps).ToList();
+            if (_overlayFrame)
+            {
+                var local = Tracker.ActiveSession ?? EncounterRules.LastFight(Tracker.Store.TempSessions);
+                foreach (var actor in party)
+                    actor.EstimatedRaidDps = OverlayParser.Estimate(actor, _frameSession, local);
+                party = party.OrderByDescending(c => Config.SortByRaidDps
+                    ? c.EstimatedRaidDps ?? c.ExternalDps : c.ExternalDps).ToList();
+                var self = party.FirstOrDefault(c => c.OverlaySelf);
+                if (self == null && local != null && local.Combatants.TryGetValue(localId, out var own))
+                    self = party.FirstOrDefault(c => OverlayParser.SameActor(c, own));
+                localId = self?.EntityId ?? 0;
+            }
             if (Config.DamageTable && Config.SortByRaidDps && _frameSession.HasRaidLedger && metric is MeterType.DamageDealt or MeterType.DPS)
                 party = party.OrderByDescending(c => c.TotalDamageDealt + c.RaidDelta).ToList();
             var friendly = _frameSession.GetSortedByType(metric, CombatantType.FriendlyPlayer);
@@ -292,7 +303,8 @@ public sealed class MainWindow : IDisposable
             ShowJobIcon        = Config.ShowJobIcon,
             ShowOverhealOnHealingBar = Config.ShowOverhealOnHealingBar,
             ShowPercentage     = Config.ShowPercentage,
-            BarColorAbgr       = Config.GetBarColor(metric),
+            Colors             = Config,
+            SelfId             = localId,
             Style              = Config.Style,
             ShowEncounterTotal = Config.ShowEncounterTotal,
             ShowGroupHeaders   = Config.ShowGroupHeaders,

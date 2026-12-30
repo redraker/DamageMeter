@@ -199,21 +199,56 @@ public sealed class SettingsWindow : IDisposable
     }
 
     // ── Colors tab ────────────────────────────────────────────────────────────
+    private static readonly (string Name, byte Id)[] Jobs =
+    {
+        ("나이트",19), ("전사",21), ("암흑기사",32), ("건브레이커",37),
+        ("백마도사",24), ("학자",28), ("점성술사",33), ("현자",40),
+        ("몽크",20), ("용기사",22), ("닌자",30), ("사무라이",34), ("리퍼",39), ("바이퍼",41),
+        ("음유시인",23), ("기공사",31), ("무도가",38), ("흑마도사",25),
+        ("소환사",27), ("적마도사",35), ("픽토맨서",42), ("청마도사",36)
+    };
+
     private void DrawColorsTab()
     {
-        ImGui.TextWrapped("색상을 클릭하면 지표별 막대 색상을 변경할 수 있습니다.");
-        ImGui.Spacing();
-
-        foreach (MeterType mt in Enum.GetValues<MeterType>())
+        const ImGuiColorEditFlags flags = ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar;
+        ImGui.TextWrapped("내 캐릭터 전용 색상을 켜면 직업 색상보다 우선합니다.");
+        var selfCol = ImGui.ColorConvertU32ToFloat4(Config.SelfColor);
+        var selfEdited = ImGui.ColorEdit4("내 캐릭터", ref selfCol, flags);
+        if (selfEdited)
         {
-            var current = Config.GetBarColor(mt);
-            var vec = ImGui.ColorConvertU32ToFloat4(current);
-            if (ImGui.ColorEdit4(mt.KoreanLabel() + "##col_" + mt, ref vec,
-                ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreview))
+            Config.SelfColor = ImGui.ColorConvertFloat4ToU32(selfCol);
+            Save();
+        }
+
+        var useSelf = Config.UseSelfColor;
+        if (ImGui.Checkbox("내 캐릭터 전용 색상 사용", ref useSelf))
+        {
+            Config.UseSelfColor = useSelf;
+            Save();
+        }
+
+        ImGui.Separator();
+        if (ImGui.BeginTable("JobColors", 3, ImGuiTableFlags.RowBg))
+        {
+            foreach (var (name, job) in Jobs)
             {
-                Config.BarColors[mt] = ImGui.ColorConvertFloat4ToU32(vec);
-                Save();
+                ImGui.TableNextColumn();
+                var current = Config.JobColors.TryGetValue(job, out var c) ? c : MeterCanvas.DefaultJobColor(job);
+                var col = ImGui.ColorConvertU32ToFloat4(current);
+                if (ImGui.ColorEdit4($"{name}##JobColor{job}", ref col, flags))
+                {
+                    Config.JobColors[job] = ImGui.ColorConvertFloat4ToU32(col);
+                    Save();
+                }
             }
+            ImGui.EndTable();
+        }
+        if (ImGui.Button("모든 색상 초기화"))
+        {
+            Config.JobColors.Clear();
+            Config.UseSelfColor = false;
+            Config.SelfColor = Configuration.DefaultSelfColor;
+            Save();
         }
     }
 
@@ -273,7 +308,7 @@ public sealed class SettingsWindow : IDisposable
         if (ImGui.InputInt("로컬 서버 포트", ref port) && port is > 0 and <= 65535)
         { Config.OverlayPort = port; Save(); }
         ImGui.TextWrapped($"127.0.0.1:{Config.OverlayPort}/ws · {_plugin.Feed.Status}");
-        ImGui.TextWrapped("ACT의 OverlayPlugin WSServer 또는 IINACT에서 로컬 서버를 켜세요. 실시간 표는 소환수를 합산하며 자체 기록과 추정 rDPS는 아래 방식으로 별도 유지됩니다.");
+        ImGui.TextWrapped("ACT의 OverlayPlugin WSServer 또는 IINACT에서 로컬 서버를 켜세요. 실시간 표는 소환수를 합산하며 추정 rDPS는 실시간 DPS에 자체 파티 시너지 보정을 반영합니다. 기록이 맞지 않으면 —로 표시합니다.");
         ImGui.Separator();
         var mode = (int)Config.DataMode;
         if (ImGui.RadioButton("DamageMeter - 서버 수치 기준", ref mode, (int)DataMode.DamageMeter))

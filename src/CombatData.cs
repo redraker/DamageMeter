@@ -108,6 +108,8 @@ public class AbilityStats
 [Serializable]
 public class CombatantData
 {
+    internal bool OverlaySelf { get; set; }
+    internal double? EstimatedRaidDps { get; set; }
     internal double? ExternalDps { get; set; }
     internal double? ExternalHps { get; set; }
     internal int ExternalSwings { get; set; }

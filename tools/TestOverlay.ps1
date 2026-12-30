@@ -14,10 +14,31 @@ public static class OverlayProbe {
  using var doc=JsonDocument.Parse(sample);
  var s=OverlayParser.Parse(doc.RootElement,"Example") ?? throw new Exception("Missing session");
  var c=s.Combatants.Values.Single(x=>x.ClassJobId==31);
- if(s.Combatants.Count!=2 || !s.Combatants.ContainsKey(0xFFFF_FFFA) || c.Name!="Example" ||
+ if(!c.OverlaySelf || s.Combatants.Count!=2 || !s.Combatants.ContainsKey(0xFFFF_FFFA) || c.Name!="Example" ||
     c.TotalDamageDealt!=13045 || c.ExternalMaxHit!=1234 || c.GrossHealing!=1463 ||
     c.EffectiveHealing-c.ExternalShield!=1223 || s.DurationSeconds!=65 ||
     Math.Abs(c.GetDps(65)-200.7)>0.001 || Math.Abs(c.GetHps(65)-22.5)>0.001) throw new Exception("ACT conversion");
+ }
+ public static void VerifyEstimate(){
+ var end=DateTime.UtcNow;
+ var live=new CombatSession {StartTime=end.AddSeconds(-100),EndTime=end};
+ var local=new CombatSession {StartTime=live.StartTime, EndTime=end, HasRaidLedger=true, HasActLedger=true};
+ var c=new CombatantData {EntityId=1, Name="Example@World", ClassJobId=31, TotalDamageDealt=100000, ExternalDps=1000};
+ var actor=new CombatantData {EntityId=77, Name="Example", World="World", ClassJobId=31, Type=CombatantType.PartyMember,
+     TotalDamageDealt=90000, ActTickDamage=12000, DmOnlyDamage=2000, ActRaidDelta=-5000, RaidDelta=1000};
+ local.Combatants.Add(77,actor);
+ void Check(double? expected){
+     if(OverlayParser.Estimate(c,live,local)!=expected)throw new Exception("raid estimate mismatch");
+ }
+ Check(950);
+ actor.ActRaidDelta=3500;Check(1035);
+ local.Combatants.Add(78,actor);Check(null);local.Combatants.Remove(78);
+ actor.World="Other";Check(null);actor.World="World";
+ actor.ClassJobId=32;Check(null);actor.ClassJobId=31;
+ local.StartTime=end.AddSeconds(-104);Check(null);local.StartTime=live.StartTime;
+ local.HasActLedger=false;Check(null);actor.TotalDamageDealt=100000;Check(1010);
+ local.IsSummary=true;Check(null);local.IsSummary=false;
+ c.EntityId=0xFFFF_FFFA;Check(null);
  }
  public static async Task<string> Verify(){
  using var f=new OverlayFeed();
@@ -29,5 +50,6 @@ public static class OverlayProbe {
 }
 '@)
 [DamageMeter.OverlayProbe]::VerifySample()
+[DamageMeter.OverlayProbe]::VerifyEstimate()
 'Overlay data checks passed'
 if ($Live) { [DamageMeter.OverlayProbe]::Verify().GetAwaiter().GetResult() }

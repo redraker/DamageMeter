@@ -40,6 +40,7 @@ internal static class OverlayParser
 
             var data = new CombatantData
             {
+                OverlaySelf = name == "YOU" || prop.Name == "YOU" || name == player,
                 EntityId = lb ? 0xFFFF_FFFA : next++,
                 Name = lb ? "리미트 브레이크" : name == "YOU" && player.Length > 0 ? player : name,
                 ClassJobId = JobId(Text(c, "Job")),
@@ -90,6 +91,39 @@ internal static class OverlayParser
             data.ExternalMaxHit = Math.Max(data.ExternalMaxHit, pet.ExternalMaxHit);
         }
         return session.Combatants.Count == 0 ? null : session;
+    }
+
+    internal static bool SameActor(CombatantData external, CombatantData candidate)
+    {
+        if (candidate.Type != CombatantType.PartyMember || candidate.ClassJobId != external.ClassJobId)
+            return false;
+        return external.Name == candidate.Name || (candidate.World.Length > 0 &&
+            external.Name == candidate.Name + "@" + candidate.World);
+    }
+
+    internal static double? Estimate(CombatantData external, CombatSession live, CombatSession? local)
+    {
+        if (external.ExternalDps is not double dps || external.EntityId == 0xFFFF_FFFA ||
+            external.ClassJobId == 0 || external.TotalDamageDealt <= 0 ||
+            local is not { HasRaidLedger: true, IsSummary: false }) return null;
+        double duration = live.DurationSeconds;
+        if (duration <= 0 || Math.Abs(duration - local.DurationSeconds) > 3) return null;
+
+        CombatantData? actor = null;
+        foreach (var candidate in local.Combatants.Values)
+        {
+            if (!SameActor(external, candidate)) continue;
+            if (actor != null) return null;
+            actor = candidate;
+        }
+        if (actor == null) return null;
+        long damage = actor.TotalDamageDealt;
+        if (local.HasActLedger) damage += actor.ActTickDamage - actor.DmOnlyDamage;
+        if (damage <= 0) return null;
+        double ratio = (double)external.TotalDamageDealt / damage;
+        if (ratio < 0.95 || ratio > 1.05) return null;
+        double delta = local.HasActLedger ? actor.ActRaidDelta : actor.RaidDelta;
+        return dps + delta / duration;
     }
 
     private static string Text(JsonElement e, string key)

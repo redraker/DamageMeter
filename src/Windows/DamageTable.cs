@@ -8,7 +8,7 @@ public sealed partial class MeterCanvas
     private static readonly string[] Columns = { "DPS", "추정 rDPS", "피해율", "총 피해량", "타격 수", "최대 피해", "사망" };
     private static readonly string[] HealingColumns = { "HPS", "회복률", "총 회복", "유효 회복", "초과 회복", "초과율" };
 
-    private static readonly string[] OverlayColumns = { "DPS", "딜%", "피해량", "타격", "극대%", "최대", "사망" };
+    private static readonly string[] OverlayColumns = { "DPS", "추정 rDPS", "딜%", "피해량", "타격", "극대%", "최대", "사망" };
     private static readonly string[] OverlayHealColumns = { "HPS", "힐%", "총 회복", "유효 회복", "보호막", "초과율" };
 
     private void DrawOverlayLine(SKCanvas canvas, CombatantData c, int w, float y, float h, double total, double fraction, bool heal, DisplayOptions opts)
@@ -19,13 +19,26 @@ public sealed partial class MeterCanvas
             ? new[] { c.ExternalHps.GetValueOrDefault().ToString("N0"), share, FormatNumber(c.GrossHealing, w),
                 FormatNumber(Math.Max(0, c.EffectiveHealing - c.ExternalShield), w), FormatNumber(c.ExternalShield, w),
                 c.GrossHealing > 0 ? $"{100d * c.TotalOverhealingDone / c.GrossHealing:F1}%" : "0%" }
-            : new[] { c.ExternalDps.GetValueOrDefault().ToString("N1"), share, FormatNumber(c.TotalDamageDealt, w),
+            : new[] { c.ExternalDps.GetValueOrDefault().ToString("N1"), c.EstimatedRaidDps?.ToString("N0") ?? "—", share, FormatNumber(c.TotalDamageDealt, w),
                 c.ExternalSwings.ToString("N0"), c.ExternalHits > 0 ? $"{100d * c.ExternalCrits / c.ExternalHits:F0}%" : "—",
                 FormatNumber(c.ExternalMaxHit, w), c.Deaths.ToString() };
         DrawCells(canvas, vals, w, y + h / 2, opts);
     }
 
-    private static SKColor JobBar(byte job)
+    private static SKColor ResolveColor(CombatantData actor, DisplayOptions opts)
+    {
+        var colors = opts.Colors;
+        if (colors != null)
+        {
+            if (colors.UseSelfColor && opts.SelfId != 0 && actor.EntityId == opts.SelfId)
+                return AbgrToSkColor(colors.SelfColor);
+            if (colors.JobColors.TryGetValue(actor.ClassJobId, out uint custom))
+                return AbgrToSkColor(custom);
+        }
+        return AbgrToSkColor(DefaultJobColor(actor.ClassJobId)).WithAlpha(opts.OverlayLive ? (byte)195 : (byte)145);
+    }
+
+    internal static uint DefaultJobColor(byte job)
     {
         uint rgb = job switch
         {
@@ -36,7 +49,7 @@ public sealed partial class MeterCanvas
             38 => 0xe2669c, 25 => 0x9971d7, 27 => 0x2d9b25, 35 => 0xe87b7b,
             36 => 0x3466c8, 42 => 0xdd70e1, _ => 0x6a819a
         };
-        return new SKColor((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 145);
+        return 0xC3000000u | (rgb & 255u) << 16 | (rgb & 0xFF00u) | (rgb >> 16);
     }
 
     private void DrawDamageLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
@@ -91,8 +104,7 @@ public sealed partial class MeterCanvas
         float right = w - opts.ScrollbarW - RightPad, mid = y + h / 2;
         _p.Style = SKPaintStyle.Fill;
         _p.Shader = null;
-        _p.Color = JobBar(c.ClassJobId);
-        if (opts.OverlayLive) _p.Color = _p.Color.WithAlpha(195);
+        _p.Color = ResolveColor(c, opts);
         var bar = SKRect.Create(0, y + 1, right * (float)Math.Clamp(fraction, 0, 1), h - 2);
         if (opts.OverlayLive) canvas.DrawRoundRect(bar, 5, 5, _p);
         else canvas.DrawRect(bar, _p);
@@ -114,8 +126,9 @@ public sealed partial class MeterCanvas
         float right = w - opts.ScrollbarW - RightPad;
         float x = NameEnd(right);
         float width = right - x;
-        ReadOnlySpan<int> weights = values.Length == 7
-            ? opts.OverlayLive ? [20, 13, 17, 11, 13, 17, 9] : [16, 16, 14, 18, 11, 16, 9]
+        ReadOnlySpan<int> weights = values.Length == 8
+            ? [17, 16, 12, 14, 9, 10, 15, 7]
+            : values.Length == 7 ? [16, 16, 14, 18, 11, 16, 9]
             : [16, 15, 18, 18, 18, 15];
         using var font = Font(opts.TableFont, true);
         for (int i = 0; i < values.Length; i++)

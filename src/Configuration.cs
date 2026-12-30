@@ -63,6 +63,11 @@ public sealed class Configuration : IPluginConfiguration
     // ── Colors (ImGui ABGR uint — 0xAABBGGRR) ────────────────────────────────
     // Default: red for damage, green for healing, blue for damage taken,
     //          teal for overhealing, orange for avoidable damage.
+    internal const uint DefaultSelfColor = 0xD0FFCC33;
+    public uint SelfColor { get; set; } = DefaultSelfColor;
+    public bool UseSelfColor { get; set; }
+    public Dictionary<byte, uint> JobColors { get; set; } = new();
+
     public Dictionary<MeterType, uint> BarColors { get; set; } = new()
     {
         [MeterType.DamageDealt]          = 0xCC2828C8,  // red

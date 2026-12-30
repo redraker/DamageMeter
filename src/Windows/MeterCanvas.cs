@@ -119,7 +119,8 @@ public sealed partial class MeterCanvas : IDisposable
         public bool ShowJobIcon;
         public bool ShowPercentage;
         public bool ShowOverhealOnHealingBar;
-        public uint BarColorAbgr;
+        public Configuration? Colors;
+        public uint SelfId;
         public WindowStyle Style;
         public bool  ShowEncounterTotal;
         public bool  ShowGroupHeaders;
@@ -591,7 +592,7 @@ public sealed partial class MeterCanvas : IDisposable
         // normal colour (left, effective healing) and OverhealColor (right, overheal).
         if (barLen < 0) barLen = pct;
         bool    isLocal  = localEntityId != 0 && c.EntityId == localEntityId;
-        SKColor barColor = EnsureBright(AbgrToSkColor(opts.BarColorAbgr));
+        SKColor barColor = ResolveColor(c, opts);
 
         // ── Card bounds — right edge reserves scrollbar space ─────────────────
         float effW  = w - opts.ScrollbarW;
