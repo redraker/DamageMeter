@@ -2,7 +2,7 @@
   "Author": "Sansflaire",
   "Name": "Damage Meter (KR)",
   "InternalName": "DamageMeter",
-  "AssemblyVersion": "0.4.8.1",
+  "AssemblyVersion": "0.4.8.2",
   "Description": "파티별 가로 표와 추정 rDPS를 지원합니다. 파티원별 피해량, 회복량, DPS, HPS, 초과 회복량, 받은 피해량을 확인합니다. 최근 전투를 최대 20개까지 자동으로 기록하며 원하는 전투는 별도로 저장할 수 있습니다. 표시 항목과 막대 색상, 창 모양을 변경할 수 있습니다.",
   "ApplicableVersion": "any",
   "RepoUrl": "https://github.com/redraker/DamageMeter",
