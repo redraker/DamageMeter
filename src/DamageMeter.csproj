@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.4.8</Version>
+    <Version>0.4.8.1</Version>
     <AssemblyName>DamageMeter</AssemblyName>
     <RootNamespace>DamageMeter</RootNamespace>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -11,7 +11,7 @@
     <Author>Sansflaire</Author>
     <Name>Damage Meter (KR)</Name>
     <Punchline>파티의 피해량과 회복량을 실시간으로 확인하세요.</Punchline>
-    <Description>파티원별 피해량, 회복량, DPS, HPS, 초과 회복량, 받은 피해량을 확인합니다. 최근 전투를 최대 20개까지 자동으로 기록하며 원하는 전투는 별도로 저장할 수 있습니다. 표시 항목과 막대 색상, 창 모양을 변경할 수 있습니다.</Description>
+    <Description>파티별 가로 표와 추정 rDPS를 지원합니다. 파티원별 피해량, 회복량, DPS, HPS, 초과 회복량, 받은 피해량을 확인합니다. 최근 전투를 최대 20개까지 자동으로 기록하며 원하는 전투는 별도로 저장할 수 있습니다. 표시 항목과 막대 색상, 창 모양을 변경할 수 있습니다.</Description>
     <ApplicableVersion>any</ApplicableVersion>
     <DalamudApiLevel>15</DalamudApiLevel>
     <Tags>combat;utility;meter;dps;parsing</Tags>
