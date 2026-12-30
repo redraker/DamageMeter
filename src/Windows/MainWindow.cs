@@ -133,7 +133,9 @@ public sealed class MainWindow : IDisposable
         bool pinnedHistory = _plugin._historyWindow.PinnedSession != null;
 
         float avail  = ImGui.GetContentRegionAvail().X;
+        bool showMode = avail >= 490f;
         float comboW = avail
+            - (showMode ? 58f + BtnSpacing : 0)
             - (pinnedHistory ? BtnLive + BtnSpacing : 0)
             - BtnView * 2
             - BtnHistory - BtnSettings
@@ -177,6 +179,17 @@ public sealed class MainWindow : IDisposable
         }
 
         ImGui.SameLine(0, BtnSpacing);
+        if (showMode)
+        {
+            bool act = Config.DataMode == DataMode.Act;
+            if (ImGui.Button(act ? "ACT##mode" : "서버##mode", new Vector2(58, 0)) && (act || Tracker.ActError == null))
+            {
+                Config.DataMode = act ? DataMode.DamageMeter : DataMode.Act;
+                _plugin.SaveConfig();
+            }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Tracker.ActError ?? "클릭하면 서버 수치와 ACT 호환 집계를 전환합니다.");
+            ImGui.SameLine(0, BtnSpacing);
+        }
         if (ImGui.Button("기록##tb", new Vector2(BtnHistory, 0)))
             _plugin._historyWindow.IsVisible = !_plugin._historyWindow.IsVisible;
 
@@ -245,6 +258,7 @@ public sealed class MainWindow : IDisposable
         const float SbTrackW = 8f;
         var opts = new MeterCanvas.DisplayOptions
         {
+            ActSwings          = Config.DataMode == DataMode.Act && _frameSession?.HasActLedger == true,
             DamageTable        = Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),
             ShowFullName       = Config.ShowFullName,
             ShowPlayerServer   = Config.ShowPlayerServer,
@@ -762,7 +776,7 @@ public sealed class MainWindow : IDisposable
     private CombatSession? GetDisplaySession()
         => (_plugin._historyWindow.PinnedSession
             ?? Tracker.ActiveSession
-            ?? Tracker.Store.TempSessions.LastOrDefault())
+            ?? EncounterRules.LastFight(Tracker.Store.TempSessions))
            ?.ForMode(Config.DataMode);
 
     internal static string FormatNumber(long n) => n switch

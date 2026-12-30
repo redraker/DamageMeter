@@ -216,6 +216,7 @@ public sealed partial class CombatTracker : IDisposable
     // The local InCombat flag alone dropped mid-pull whenever the local player
     // died, splitting one fight into two sessions.
     private const double OutOfCombatGraceSeconds = 2.5;
+    private bool _awaitingDamage;
     // Hard stop when the local player is out of combat and nothing has
     // happened for this long, even if a party member's flag is stuck.
     private const double IdleTimeoutSeconds = 30.0;
@@ -384,10 +385,18 @@ public sealed partial class CombatTracker : IDisposable
         try { UpdateAct(now, localInCombat); }
         catch (Exception ex) { _log.Error($"DamageMeter: ACT engine error — {ex.Message}"); }
 
-        if (localInCombat && ActiveSession == null && !IsLoading())
+        if (!localInCombat) _awaitingDamage = false;
+        if (localInCombat && !_awaitingDamage && ActiveSession == null && !IsLoading())
             StartSession();
 
         if (ActiveSession == null) return;
+
+        if (EncounterRules.ShouldSplit(ActiveSession.LastHitTime, now, _config.DamageGapSeconds))
+        {
+            EndSession();
+            _awaitingDamage = true;
+            return;
+        }
 
         if (localInCombat || AnyPartyMemberInCombat())
         {
@@ -436,6 +445,7 @@ public sealed partial class CombatTracker : IDisposable
         // A fight can't span zones. Close it before summarising so the last
         // pull of the instance is included.
         if (ActiveSession != null) EndSession();
+        _awaitingDamage = false;
         _calibration.Clear();
         _act?.ZoneChanged(newTerritoryId);
         try   { TryCreateInstanceSummary(); }
@@ -450,6 +460,7 @@ public sealed partial class CombatTracker : IDisposable
             if (ActiveSession == null) return;
             ActiveSession.IsWipe = true;
             EndSession();
+            _awaitingDamage = true;
         }
         catch (Exception ex) { _log.Error($"DamageMeter: wipe handling failed — {ex.Message}"); }
     }
@@ -463,6 +474,7 @@ public sealed partial class CombatTracker : IDisposable
         if (pulls.Count < 2) return;
 
         var summary = BuildInstanceSummary(pulls);
+        if (_config.MaxTempHistory <= 1) return; // Keep the last actual fight.
         Store.TempSessions.Add(summary);
         PruneTempSessions();
         SaveStore();
@@ -596,6 +608,7 @@ public sealed partial class CombatTracker : IDisposable
         var zone    = GetZoneName();
         var now     = DateTime.UtcNow;
         _lastActivityUtc = now;
+        _awaitingDamage = false;
         raid.Reset();
         raidReadFailed = false;
         ActiveSession = new CombatSession
@@ -649,6 +662,7 @@ public sealed partial class CombatTracker : IDisposable
         catch (Exception ex) { _log.Warning($"DamageMeter: combat log prune failed — {ex.Message}"); }
         _recap.Clear();
         _deadState.Clear();
+        _actTickQueue.Clear();
         _log.Info($"DamageMeter: Combat ended — {ActiveSession.Id} ({ActiveSession.FormattedDuration})");
         OnSessionEnded?.Invoke(ActiveSession);
         ActiveSession = null;
@@ -725,7 +739,7 @@ public sealed partial class CombatTracker : IDisposable
                 // the party's first hit is often not ours (a tank's auto-attack
                 // opened the 2026-12-04 raid pull 0.3 s before our first GCD —
                 // BROKEN.md #12). Start on any damage dealt by or to the party.
-                if (ActiveSession == null && !IsLoading() && IsPartyDamage(casterEntityId, effects, targetEntityIds[0].ObjectId))
+                if (ActiveSession == null && !IsLoading() && IsPartyDamage(casterEntityId, effects, targetEntityIds, header->NumTargets))
                     StartSession();
 
                 try { FeedAct(casterEntityId, header, effects, targetEntityIds); }
@@ -747,19 +761,24 @@ public sealed partial class CombatTracker : IDisposable
         }
     }
 
-    /// <summary>True if the first target's effects include damage and either the
-    /// caster or that target is in the local party (or is the local player).</summary>
-    private unsafe bool IsPartyDamage(uint casterEntityId, ActionEffectHandler.TargetEffects* effects, ulong firstTarget)
+
+    // An AoE may hit a non-party target before the first party member.
+    private unsafe bool IsPartyDamage(uint caster, ActionEffectHandler.TargetEffects* effects,
+        GameObjectId* targets, int count)
     {
-        var effectsBase = (byte*)effects;
-        bool damage = false;
-        for (int e = 0; e < EffectsPerTarget && !damage; e++)
+        for (int i = 0; i < count && i < 32; i++)
         {
-            var kind = (EffectKind)effectsBase[e * EffectSize];
-            damage = kind == EffectKind.Damage || kind == EffectKind.BlockedDamage || kind == EffectKind.ParriedDamage;
+            uint target = (uint)targets[i].ObjectId;
+            if (target == 0 || target == NoOwnerSentinel) continue;
+            for (int j = 0; j < EffectsPerTarget; j++)
+            {
+                var kind = (EffectKind)((byte*)effects)[(i * EffectsPerTarget + j) * EffectSize];
+                if (kind is not (EffectKind.Damage or EffectKind.BlockedDamage or EffectKind.ParriedDamage)) continue;
+                if (IsInParty(caster) || IsInParty(target)) return true;
+                break;
+            }
         }
-        if (!damage) return false;
-        return IsInParty(casterEntityId) || IsInParty((uint)firstTarget);
+        return false;
     }
 
     private bool IsInParty(uint entityId)
@@ -941,6 +960,9 @@ public sealed partial class CombatTracker : IDisposable
 
     private void OnStatusTick(uint targetId, uint statusId, long amount, uint sourceId, bool heal)
     {
+        if (_awaitingDamage && ActiveSession == null && !heal && amount > 0 && !IsLoading()
+            && (IsInParty(sourceId) || IsInParty(targetId))) StartSession();
+
         // ACT defers ticks to its next log line so a status added in the same
         // packet bundle is known first; we defer to the next frame, after the poll.
         if (_act != null && statusId == 0)
@@ -1124,7 +1146,7 @@ public sealed partial class CombatTracker : IDisposable
             foreach (var q in _actTickQueue)
             {
                 var credits = _act.SimulateCombinedTick(q.At, q.Heal, q.Target, q.Amount, q.Hp, q.MaxHp);
-                if (session == null) continue;
+                if (session == null || q.At < session.StartTime) continue;
                 var tickMs = (long)(q.At - session.StartTime).TotalMilliseconds;
                 foreach (var c in credits) CreditActTick(session, c, tickMs);
             }
@@ -1831,20 +1853,18 @@ public sealed partial class CombatTracker : IDisposable
     }
 
     // ── Limit Break detection ─────────────────────────────────────────────────
-    // Matches the action's ActionCategory by its English name, "Limit Break".
-    // The old check compared the category row id to 8 — a guess that was wrong
-    // (8 is not Limit Break), so every LB was credited to whoever pressed it
-    // (BROKEN.md #13). The English sheet keeps this locale-independent.
+    // Use category names only as a fallback for new actions.
     private bool IsLimitBreakAction(uint actionId)
     {
+        if (EncounterRules.KnownLimitBreak(actionId)) return true;
         if (_limitBreakCache.TryGetValue(actionId, out var cached)) return cached;
         bool result = false;
         try
         {
-            var row = _dataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>(Dalamud.Game.ClientLanguage.English)
+            var row = _dataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()
                 ?.GetRowOrDefault(actionId);
             var category = row?.ActionCategory.ValueNullable?.Name.ExtractText();
-            result = string.Equals(category, "Limit Break", StringComparison.OrdinalIgnoreCase);
+            result = category == "리미트 브레이크" || string.Equals(category, "Limit Break", StringComparison.OrdinalIgnoreCase);
         }
         catch { /* unknown action id — leave false */ }
         _limitBreakCache[actionId] = result;
@@ -1858,7 +1878,7 @@ public sealed partial class CombatTracker : IDisposable
         var data = new CombatantData
         {
             EntityId   = LimitBreakEntityId,
-            Name       = "Limit Break",
+            Name       = "리미트 브레이크",
             World      = "",
             ClassJobId = 0,
             Type       = CombatantType.PartyMember, // grouped with party so it shows in the main bar

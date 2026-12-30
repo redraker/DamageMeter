@@ -59,7 +59,7 @@ public sealed class SettingsWindow : IDisposable
         if (ImGui.Checkbox("피해량 및 DPS 가로 표", ref table)) { Config.DamageTable = table; Save(); }
         var raid = Config.SortByRaidDps;
         if (ImGui.Checkbox("파티를 추정 rDPS 순으로 정렬", ref raid)) { Config.SortByRaidDps = raid; Save(); }
-        ImGui.TextWrapped("피해율은 그룹 내 비율입니다. 타격 수와 최대 피해는 지속 피해를 제외하며 광역 공격은 대상별로 셉니다. 추정 rDPS는 파티 시너지를 반영하며 전투 종료 시 재계산합니다. 이전 기록은 —로 표시됩니다.");
+        ImGui.TextWrapped("피해율은 그룹 내 비율입니다. 광역 공격은 대상별로 셉니다. ACT 호환 타격 수에는 지속 피해를 포함하고 최대 피해에서는 제외합니다. 추정 rDPS는 파티 시너지를 반영하며 전투 종료 시 재계산합니다. 이전 기록은 —로 표시됩니다.");
         var showFull = Config.ShowFullName;
         if (ImGui.Checkbox("전체 이름 표시", ref showFull))
         {
@@ -273,6 +273,14 @@ public sealed class SettingsWindow : IDisposable
             "한도에 도달하면 가장 오래된 전투부터 삭제합니다. 직접 저장한 전투는 유지됩니다.");
         ImGui.Spacing();
 
+        var gap = Config.DamageGapSeconds;
+        ImGui.SetNextItemWidth(150);
+        if (ImGui.SliderInt("피해가 없을 때 전투 분리 (초)", ref gap, 0, 300))
+        {
+            Config.DamageGapSeconds = gap;
+            Save();
+        }
+        ImGui.TextWrapped("파티가 피해를 주거나 받지 않으면 마지막 타격에서 전투를 끝냅니다. 회복은 제외합니다. 0으로 설정하면 이 기능을 끕니다.");
         var maxH = Config.MaxTempHistory;
         ImGui.SetNextItemWidth(150);
         if (ImGui.SliderInt("최근 전투 보관 한도", ref maxH, 1, 50))

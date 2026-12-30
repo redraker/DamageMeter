@@ -110,6 +110,7 @@ public sealed partial class MeterCanvas : IDisposable
     {
         public bool ShowFullName;
         public bool ShowPlayerServer;
+        public bool ActSwings;
         public bool DamageTable;
         public bool ShowJobIcon;
         public bool ShowPercentage;
@@ -473,7 +474,7 @@ public sealed partial class MeterCanvas : IDisposable
 
         string metricLabel = $"총 {metric.KoreanLabel()}:";
         string bigVal      = groupTotal > 0 ? FormatVal((long)groupTotal, metric) : "—";
-        string timerStr    = $"  ({session.FormattedDuration})";
+        string timerStr    = session.IsSummary ? $"  (합산 {session.PullCount}회 · {session.FormattedDuration})" : $"  ({session.FormattedDuration})";
 
         using var fontMain = Font(FtMain, false);
         using var fontBig  = Font(FtTimer, true);

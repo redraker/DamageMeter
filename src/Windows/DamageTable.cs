@@ -44,8 +44,8 @@ public sealed partial class MeterCanvas
         long max = 0;
         foreach (var skill in c.DamageByAbility.Values)
         {
+            if (!skill.IsTick || opts.ActSwings) hits += skill.Hits;
             if (skill.IsTick) continue;
-            hits += skill.Hits;
             max = Math.Max(max, skill.MaxHit);
         }
         string rdps = hasRaid && c.EntityId != 0xFFFF_FFFA && duration > 0 && c.Type == CombatantType.PartyMember

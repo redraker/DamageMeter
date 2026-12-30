@@ -19,6 +19,14 @@ public static class VerifyRaid
     }
     public static void Run()
     {
+        var now = DateTime.UtcNow;
+        if (EncounterRules.ShouldSplit(null,now,60) || EncounterRules.ShouldSplit(now.AddSeconds(-59),now,60)
+            || !EncounterRules.ShouldSplit(now.AddSeconds(-60),now,60)
+            || !EncounterRules.ShouldSplit(now.AddSeconds(-154),now,60)
+            || EncounterRules.ShouldSplit(now.AddSeconds(-154),now,0)) throw new Exception("Gap rule");
+        if (!EncounterRules.KnownLimitBreak(4245) || EncounterRules.KnownLimitBreak(1)) throw new Exception("LB");
+        var recent = new CombatSession();
+        if (EncounterRules.LastFight(new[] { recent,new CombatSession{IsSummary=true}}) != recent) throw new Exception("Summary");
         var overlap = RaidMath.Shares(121, new RaidBuff[]{ new(2,.10), new(3,.10) },false,false,false,.20,.20);
         Check(overlap[0],10.5); Check(overlap[1],10.5);
         Check(RaidMath.Shares(155, new RaidBuff[]{new(2,Crit:.2)},true,false,false,.2,.2)[0],27.5);
@@ -48,6 +56,8 @@ public static class VerifyRaid
     }
 }
 "@
+$rules=Get-Content "$PSScriptRoot/../src/EncounterRules.cs" -Raw
+$test=$rules.Substring($rules.IndexOf("internal static class EncounterRules"))+"`n"+$test
 Add-Type -TypeDefinition ("#nullable enable`n"+$data+"`n"+$ledger.Substring($ledger.IndexOf('// Estimates'))+"`n"+$test)
 [DamageMeter.VerifyRaid]::Run()
 'Raid ledger checks passed'

@@ -74,6 +74,8 @@ public sealed class Configuration : IPluginConfiguration
     public float       RowHeight { get; set; } = 22f;
 
     // ── History ────────────────────────────────────────────────────────────────
+    /// End a phase after this many seconds without party damage. Zero disables it.
+    public int DamageGapSeconds { get; set; } = 60;
     /// Maximum number of temporary (auto) sessions to keep before pruning oldest.
     public int MaxTempHistory { get; set; } = 20;
     /// Combat logs (combat_logs/*.jsonl) kept before the oldest is deleted.
