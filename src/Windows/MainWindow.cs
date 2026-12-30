@@ -30,6 +30,8 @@ public sealed class MainWindow : IDisposable
 
     // Scroll state
     private float _scrollY = 0f;
+    private bool OverlayLive => Config.OverlayEnabled && _plugin._historyWindow.PinnedSession == null;
+    private bool _overlayFrame;
     private const float ToolbarH = 26f;
 
     // Layout state shared between DrawCanvasHeader and DrawCanvasBody
@@ -64,7 +66,8 @@ public sealed class MainWindow : IDisposable
         // Dynamic min size: always fit at least 4 rows + 1 group header + toolbar + canvas header
         const float WinPadV  = 10f; // 5px top + 5px bottom window padding
         const float MinRows  = 4f;
-        bool tableMode = Config.DamageTable && (Config.CurrentMeter is MeterType.DamageDealt or MeterType.DPS);
+        _overlayFrame = OverlayLive;
+        bool tableMode = _overlayFrame || Config.DamageTable && (Config.CurrentMeter is MeterType.DamageDealt or MeterType.DPS);
         float MinWidth = tableMode ? 380f : 280f;
         float dynHeaderH = MeterCanvas.GetEffectiveHeaderH(new MeterCanvas.DisplayOptions
         {
@@ -94,7 +97,7 @@ public sealed class MainWindow : IDisposable
 
         DrawCanvasHeader();   // renders SkiaSharp canvas + draws header slice
         DrawToolbar();        // toolbar always sits right below the header
-        if (Config.CurrentView == ViewMode.Graph)
+        if (!_overlayFrame && Config.CurrentView == ViewMode.Graph)
             DrawGraphBody();  // line-graph alternative to the bar body
         else
             DrawCanvasBody(); // body slice + scrollbar + hit-test buttons
@@ -159,38 +162,53 @@ public sealed class MainWindow : IDisposable
         }
 
         // Chart / Graph view toggle — push a highlighted color when active.
-        DrawViewToggleButton("막대##tb", ViewMode.Chart, BtnView);
-        ImGui.SameLine(0, BtnSpacing);
-        DrawViewToggleButton("그래프##tb", ViewMode.Graph, BtnView);
-
-        ImGui.SameLine(0, BtnSpacing);
-        ImGui.SetNextItemWidth(Math.Max(40f, comboW));
-        if (ImGui.BeginCombo("##MeterType", Config.CurrentMeter.KoreanLabel()))
+        if (_overlayFrame)
         {
-            foreach (MeterType mt in Enum.GetValues<MeterType>())
+            if (ImGui.Button("ACT 실시간##source", new Vector2(82, 0)))
             {
-                var selected = mt == Config.CurrentMeter;
-                if (ImGui.Selectable(mt.KoreanLabel(), selected))
-                {
-                    Config.CurrentMeter = mt;
-                    _plugin.SaveConfig();
-                }
-                if (selected) ImGui.SetItemDefaultFocus();
-            }
-            ImGui.EndCombo();
-        }
-
-        ImGui.SameLine(0, BtnSpacing);
-        if (showMode)
-        {
-            bool act = Config.DataMode == DataMode.Act;
-            if (ImGui.Button(act ? "ACT##mode" : "서버##mode", new Vector2(58, 0)) && (act || Tracker.ActError == null))
-            {
-                Config.DataMode = act ? DataMode.DamageMeter : DataMode.Act;
+                Config.OverlayEnabled = false;
                 _plugin.SaveConfig();
             }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(Tracker.ActError ?? "클릭하면 서버 수치와 ACT 호환 집계를 전환합니다.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("클릭하면 자체 집계로 돌아갑니다.");
+            ImGui.SameLine();
+            ImGui.TextUnformatted(_plugin.Feed.Status);
+            ImGui.SameLine(avail - BtnHistory - BtnSettings - 8);
+        }
+        else
+        {
+            DrawViewToggleButton("막대##tb", ViewMode.Chart, BtnView);
             ImGui.SameLine(0, BtnSpacing);
+            DrawViewToggleButton("그래프##tb", ViewMode.Graph, BtnView);
+
+            ImGui.SameLine(0, BtnSpacing);
+            ImGui.SetNextItemWidth(Math.Max(40f, comboW));
+            if (ImGui.BeginCombo("##MeterType", Config.CurrentMeter.KoreanLabel()))
+            {
+                foreach (MeterType mt in Enum.GetValues<MeterType>())
+                {
+                    var selected = mt == Config.CurrentMeter;
+                    if (ImGui.Selectable(mt.KoreanLabel(), selected))
+                    {
+                        Config.CurrentMeter = mt;
+                        _plugin.SaveConfig();
+                    }
+                    if (selected) ImGui.SetItemDefaultFocus();
+                }
+                ImGui.EndCombo();
+            }
+
+            ImGui.SameLine(0, BtnSpacing);
+            if (showMode)
+            {
+                bool act = Config.DataMode == DataMode.Act;
+                if (ImGui.Button(act ? "추정##mode" : "서버##mode", new Vector2(58, 0)) && (act || Tracker.ActError == null))
+                {
+                    Config.DataMode = act ? DataMode.DamageMeter : DataMode.Act;
+                    _plugin.SaveConfig();
+                }
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(Tracker.ActError ?? "클릭하면 서버 수치와 ACT 호환 집계를 전환합니다.");
+                ImGui.SameLine(0, BtnSpacing);
+            }
         }
         if (ImGui.Button("기록##tb", new Vector2(BtnHistory, 0)))
             _plugin._historyWindow.IsVisible = !_plugin._historyWindow.IsVisible;
@@ -226,7 +244,7 @@ public sealed class MainWindow : IDisposable
     private void DrawCanvasHeader()
     {
         _frameSession  = GetDisplaySession();
-        var metric     = Config.CurrentMeter;
+        var metric     = _overlayFrame ? MeterType.DPS : Config.CurrentMeter;
         var dur        = _frameSession?.DurationSeconds ?? 0;
         bool pinned    = _plugin._historyWindow.PinnedSession != null;
         uint localId   = Plugin.ObjectTable.LocalPlayer?.EntityId ?? 0;
@@ -238,6 +256,7 @@ public sealed class MainWindow : IDisposable
         if (_frameSession != null)
         {
             var party    = _frameSession.GetSortedByType(metric, CombatantType.PartyMember);
+            if (_overlayFrame) party = party.OrderByDescending(c => c.ExternalDps).ToList();
             if (Config.DamageTable && Config.SortByRaidDps && _frameSession.HasRaidLedger && metric is MeterType.DamageDealt or MeterType.DPS)
                 party = party.OrderByDescending(c => c.TotalDamageDealt + c.RaidDelta).ToList();
             var friendly = _frameSession.GetSortedByType(metric, CombatantType.FriendlyPlayer);
@@ -260,10 +279,11 @@ public sealed class MainWindow : IDisposable
         const float SbTrackW = 8f;
         var opts = new MeterCanvas.DisplayOptions
         {
+            OverlayLive        = _overlayFrame,
             ActSwings          = Config.DataMode == DataMode.Act && _frameSession?.HasActLedger == true,
             ShowHealingTable   = Config.ShowHealingTable,
             TableFont          = Math.Clamp(Config.TableFont, 10, 18),
-            DamageTable        = Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),
+            DamageTable        = _overlayFrame || Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),
             ShowFullName       = Config.ShowFullName,
             ShowPlayerServer   = Config.ShowPlayerServer,
             ShowJobIcon        = Config.ShowJobIcon,
@@ -382,7 +402,7 @@ public sealed class MainWindow : IDisposable
         }
 
         // ── Right-click → detail popup ────────────────────────────────────────
-        if (_frameSession != null && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+        if (!_overlayFrame && _frameSession != null && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
         {
             var mp = ImGui.GetMousePos();
             if (mp.X >= _imgOrigin.X && mp.X < _imgOrigin.X + _canvasW &&
@@ -778,7 +798,7 @@ public sealed class MainWindow : IDisposable
 
     // ── Helpers ───────────────────────────────────────────────────────────────
     private CombatSession? GetDisplaySession()
-        => (_plugin._historyWindow.PinnedSession
+        => _overlayFrame ? _plugin.Feed.Latest : (_plugin._historyWindow.PinnedSession
             ?? Tracker.ActiveSession
             ?? EncounterRules.LastFight(Tracker.Store.TempSessions))
            ?.ForMode(Config.DataMode);

@@ -30,6 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     internal Configuration Config  { get; }
     public   CombatTracker Tracker { get; }
 
+    internal readonly OverlayFeed Feed = new();
     internal readonly MainWindow     _mainWindow;
     internal readonly HistoryWindow  _historyWindow;
     internal readonly SettingsWindow _settingsWindow;
@@ -95,6 +96,7 @@ public sealed class Plugin : IDalamudPlugin
     // ── Draw loop ─────────────────────────────────────────────────────────────
     private void OnDraw()
     {
+        Feed.Configure(Config.OverlayEnabled, Config.OverlayPort);
         _mainWindow.Draw();
         _historyWindow.Draw();
         _settingsWindow.Draw();
@@ -114,6 +116,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CmdHistory);
         CommandManager.RemoveHandler(CmdSettings);
 
+        Feed.Dispose();
         _mainWindow.Dispose();
         _historyWindow.Dispose();
         _settingsWindow.Dispose();

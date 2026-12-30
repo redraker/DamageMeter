@@ -111,6 +111,7 @@ public sealed partial class MeterCanvas : IDisposable
         public bool ShowFullName;
         public bool ShowPlayerServer;
         public bool ActSwings;
+        public bool OverlayLive;
         public int TableFont;
         public bool ShowHealingTable;
         public bool DamageTable;
@@ -250,11 +251,11 @@ public sealed partial class MeterCanvas : IDisposable
 
         float effectiveHeaderH = GetEffectiveHeaderH(opts);
         float rowH   = opts.Style == WindowStyle.Minimal ? MinRowH : RowH;
-        if (opts.DamageTable) { opts.ShowGroupHeaders = true; rowH = 25f; }
+        if (opts.DamageTable) { opts.ShowGroupHeaders = true; rowH = opts.OverlayLive ? opts.TableFont + 9f : 25f; }
         float totalH = ComputeHeight(groups, session, rowH, opts.ShowGroupHeaders, effectiveHeaderH);
         var healers = opts.DamageTable && opts.ShowHealingTable && session != null
             ? session.Combatants.Values.Where(c => c.Type == CombatantType.PartyMember && c.GrossHealing > 0)
-                .OrderByDescending(c => c.GrossHealing).ToArray()
+                .OrderByDescending(c => c.ExternalHps ?? c.GrossHealing).ToArray()
             : Array.Empty<CombatantData>();
         if (healers.Length > 0) totalH += GroupGap + GroupH + healers.Length * rowH;
         TotalHeight = totalH;
@@ -347,7 +348,7 @@ public sealed partial class MeterCanvas : IDisposable
         if (firstGroup)
         {
             float msgY = effectiveHeaderH + DividerH + 24f;
-            Draw(canvas, "전투 기록이 없습니다.", w / 2f, msgY, FtSub, false, TextMuted, Align.Center);
+            Draw(canvas, opts.OverlayLive ? "ACT 전투 데이터 대기 중" : "전투 기록이 없습니다.", w / 2f, msgY, FtSub, false, TextMuted, Align.Center);
         }
 
         if (healers.Length > 0)
@@ -355,7 +356,7 @@ public sealed partial class MeterCanvas : IDisposable
             y += GroupGap;
             float mid = y + GroupH / 2;
             Draw(canvas, "회복량", LeftPad, mid, opts.TableFont, true, TextPrim, Align.Left);
-            DrawCells(canvas, HealingColumns, w, mid, opts);
+            DrawCells(canvas, opts.OverlayLive ? OverlayHealColumns : HealingColumns, w, mid, opts);
             y += GroupH;
             double healing = healers.Sum(c => (double)c.GrossHealing);
             foreach (var c in healers)
@@ -552,9 +553,9 @@ public sealed partial class MeterCanvas : IDisposable
 
         if (opts.DamageTable)
         {
-            Draw(canvas, group.Label, LeftPad + 14f, midY, opts.TableFont, true, TextPrim, Align.Left,
+            Draw(canvas, opts.OverlayLive ? "이름" : group.Label, LeftPad + 14f, midY, opts.TableFont, true, TextPrim, Align.Left,
                 NameEnd(w - opts.ScrollbarW - RightPad) - LeftPad - 17f);
-            DrawCells(canvas, Columns, w, midY, opts);
+            DrawCells(canvas, opts.OverlayLive ? OverlayColumns : Columns, w, midY, opts);
             return;
         }
 

@@ -87,6 +87,8 @@ public sealed class Configuration : IPluginConfiguration
 
     // ── Accuracy ──────────────────────────────────────────────────────────────
     /// How combined DoT/HoT ticks are credited (both are always recorded).
+    public bool OverlayEnabled { get; set; }
+    public int OverlayPort { get; set; } = 10501;
     public DataMode DataMode { get; set; } = DataMode.DamageMeter;
 
     // ── Internal ──────────────────────────────────────────────────────────────

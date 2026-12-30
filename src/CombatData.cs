@@ -108,6 +108,13 @@ public class AbilityStats
 [Serializable]
 public class CombatantData
 {
+    internal double? ExternalDps { get; set; }
+    internal double? ExternalHps { get; set; }
+    internal int ExternalSwings { get; set; }
+    internal int ExternalHits { get; set; }
+    internal int ExternalCrits { get; set; }
+    internal long ExternalMaxHit { get; set; }
+    internal long ExternalShield { get; set; }
     public uint          EntityId   { get; set; }
     public string        Name       { get; set; } = "";
     public string        World      { get; set; } = "";
@@ -241,17 +248,17 @@ public class CombatantData
 
     private static string Initials(string fullName)
     {
-        var parts = fullName.Split(' ');
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length >= 2)
             return $"{parts[0][0]}.{parts[1][0]}.";
         return fullName.Length > 0 ? $"{fullName[0]}." : fullName;
     }
 
     public double GetDps(double durationSeconds)
-        => durationSeconds > 0 ? TotalDamageDealt / durationSeconds : 0;
+        => ExternalDps ?? (durationSeconds > 0 ? TotalDamageDealt / durationSeconds : 0);
 
     public double GetHps(double durationSeconds)
-        => durationSeconds > 0 ? TotalHealingDone / durationSeconds : 0;
+        => ExternalHps ?? (durationSeconds > 0 ? TotalHealingDone / durationSeconds : 0);
 
     public long GetValue(MeterType type, double durationSeconds) => type switch
     {
@@ -273,6 +280,8 @@ public class CombatantData
 public class CombatSession
 {
     public string    Id        { get; set; } = "";
+    internal double? OverlayDps { get; set; }
+    internal double? OverlayHps { get; set; }
     public string    ZoneName  { get; set; } = "Unknown Zone";
     public DateTime  StartTime { get; set; } = DateTime.UtcNow;
     public DateTime? EndTime   { get; set; }

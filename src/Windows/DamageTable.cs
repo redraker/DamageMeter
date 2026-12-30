@@ -8,6 +8,23 @@ public sealed partial class MeterCanvas
     private static readonly string[] Columns = { "DPS", "추정 rDPS", "피해율", "총 피해량", "타격 수", "최대 피해", "사망" };
     private static readonly string[] HealingColumns = { "HPS", "회복률", "총 회복", "유효 회복", "초과 회복", "초과율" };
 
+    private static readonly string[] OverlayColumns = { "DPS", "딜%", "피해량", "타격", "극대%", "최대", "사망" };
+    private static readonly string[] OverlayHealColumns = { "HPS", "힐%", "총 회복", "유효 회복", "보호막", "초과율" };
+
+    private void DrawOverlayLine(SKCanvas canvas, CombatantData c, int w, float y, float h, double total, double fraction, bool heal, DisplayOptions opts)
+    {
+        DrawTableLine(canvas, c, w, y, h, fraction, opts);
+        string share = total > 0 ? $"{100d * (heal ? c.GrossHealing : c.TotalDamageDealt) / total:F1}%" : "0%";
+        string[] vals = heal
+            ? new[] { c.ExternalHps.GetValueOrDefault().ToString("N0"), share, FormatNumber(c.GrossHealing, w),
+                FormatNumber(Math.Max(0, c.EffectiveHealing - c.ExternalShield), w), FormatNumber(c.ExternalShield, w),
+                c.GrossHealing > 0 ? $"{100d * c.TotalOverhealingDone / c.GrossHealing:F1}%" : "0%" }
+            : new[] { c.ExternalDps.GetValueOrDefault().ToString("N1"), share, FormatNumber(c.TotalDamageDealt, w),
+                c.ExternalSwings.ToString("N0"), c.ExternalHits > 0 ? $"{100d * c.ExternalCrits / c.ExternalHits:F0}%" : "—",
+                FormatNumber(c.ExternalMaxHit, w), c.Deaths.ToString() };
+        DrawCells(canvas, vals, w, y + h / 2, opts);
+    }
+
     private static SKColor JobBar(byte job)
     {
         uint rgb = job switch
@@ -25,6 +42,7 @@ public sealed partial class MeterCanvas
     private void DrawDamageLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
         double duration, double total, double fraction, bool hasRaid, DisplayOptions opts)
     {
+        if (opts.OverlayLive) { DrawOverlayLine(canvas, c, w, y, h, total, fraction, false, opts); return; }
         DrawTableLine(canvas, c, w, y, h, fraction, opts);
         float mid = y + h / 2;
         int hits = 0;
@@ -46,6 +64,7 @@ public sealed partial class MeterCanvas
     private void DrawHealingLine(SKCanvas canvas, CombatantData c, int w, float y, float h,
         double duration, double total, double fraction, DisplayOptions opts)
     {
+        if (opts.OverlayLive) { DrawOverlayLine(canvas, c, w, y, h, total, fraction, true, opts); return; }
         DrawTableLine(canvas, c, w, y, h, fraction, opts);
         float mid = y + h / 2;
 
@@ -73,7 +92,10 @@ public sealed partial class MeterCanvas
         _p.Style = SKPaintStyle.Fill;
         _p.Shader = null;
         _p.Color = JobBar(c.ClassJobId);
-        canvas.DrawRect(SKRect.Create(0, y + 1, right * (float)Math.Clamp(fraction, 0, 1), h - 2), _p);
+        if (opts.OverlayLive) _p.Color = _p.Color.WithAlpha(195);
+        var bar = SKRect.Create(0, y + 1, right * (float)Math.Clamp(fraction, 0, 1), h - 2);
+        if (opts.OverlayLive) canvas.DrawRoundRect(bar, 5, 5, _p);
+        else canvas.DrawRect(bar, _p);
         float x = LeftPad;
         if (opts.ShowJobIcon)
         {
@@ -82,7 +104,8 @@ public sealed partial class MeterCanvas
             if (icon != null) canvas.DrawImage(icon, SKRect.Create(x, mid - 9, 18, 18), _p);
             x += 22;
         }
-        Draw(canvas, c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName), x, mid, opts.TableFont, true,
+        string name = c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName);
+        Draw(canvas, name, x, mid, opts.TableFont, true,
             TextPrim, Align.Left, NameEnd(right) - x - 3);
     }
 
@@ -92,7 +115,7 @@ public sealed partial class MeterCanvas
         float x = NameEnd(right);
         float width = right - x;
         ReadOnlySpan<int> weights = values.Length == 7
-            ? [16, 16, 14, 18, 11, 16, 9]
+            ? opts.OverlayLive ? [20, 13, 17, 11, 13, 17, 9] : [16, 16, 14, 18, 11, 16, 9]
             : [16, 15, 18, 18, 18, 15];
         using var font = Font(opts.TableFont, true);
         for (int i = 0; i < values.Length; i++)
@@ -138,8 +161,8 @@ public sealed partial class MeterCanvas
                 totalDmg += c.TotalDamageDealt;
                 totalHeal += c.GrossHealing;
             }
-        string dpsStr = dur > 0 ? $"{totalDmg / dur:N0}" : "0";
-        string hpsStr = dur > 0 ? $"{totalHeal / dur:N0}" : "0";
+        string dpsStr = session.OverlayDps?.ToString("N0") ?? (dur > 0 ? $"{totalDmg / dur:N0}" : "0");
+        string hpsStr = session.OverlayHps?.ToString("N0") ?? (dur > 0 ? $"{totalHeal / dur:N0}" : "0");
 
         using var font = Font(fontSize, true);
         float wTime = font.MeasureText(timeStr);
@@ -147,7 +170,7 @@ public sealed partial class MeterCanvas
         float statsWidth = Math.Min(font.MeasureText(totals), (xRight - xLeft) * 0.51f);
         float statsSize = fontSize * statsWidth / Math.Max(1f, font.MeasureText(totals));
         float clockWidth = Math.Min(wTime, (xRight - xLeft) * 0.24f);
-        Draw(canvas, timeStr, xLeft, mid, fontSize * clockWidth / Math.Max(1f, wTime), true, TextPrim, Align.Left);
+        Draw(canvas, timeStr, xLeft, mid, fontSize * clockWidth / Math.Max(1f, wTime), true, opts.OverlayLive ? new SKColor(44, 206, 255) : TextPrim, Align.Left);
         float zoneX = xLeft + clockWidth + 7;
         Draw(canvas, zoneStr, zoneX, mid, fontSize, true, TextPrim, Align.Left, xRight - statsWidth - zoneX - 6);
         Draw(canvas, totals, xRight, mid, statsSize, true, TextPrim, Align.Right);

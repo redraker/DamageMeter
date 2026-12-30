@@ -248,6 +248,20 @@ public sealed class SettingsWindow : IDisposable
             "합계 배분 방식을 선택하세요. 직접 공격은 두 방식에서 동일합니다.");
         ImGui.Spacing();
 
+        bool live = Config.OverlayEnabled;
+        if (ImGui.Checkbox("ACT / IINACT 실시간 연동", ref live))
+        {
+            Config.OverlayEnabled = live;
+            if (live) _plugin._historyWindow.ClearPin();
+            Save();
+        }
+        int port = Config.OverlayPort;
+        ImGui.SetNextItemWidth(150);
+        if (ImGui.InputInt("로컬 서버 포트", ref port) && port is > 0 and <= 65535)
+        { Config.OverlayPort = port; Save(); }
+        ImGui.TextWrapped($"127.0.0.1:{Config.OverlayPort}/ws · {_plugin.Feed.Status}");
+        ImGui.TextWrapped("ACT의 OverlayPlugin WSServer 또는 IINACT에서 로컬 서버를 켜세요. 실시간 표는 소환수를 합산하며 자체 기록과 추정 rDPS는 아래 방식으로 별도 유지됩니다.");
+        ImGui.Separator();
         var mode = (int)Config.DataMode;
         if (ImGui.RadioButton("DamageMeter - 서버 수치 기준", ref mode, (int)DataMode.DamageMeter))
         { Config.DataMode = DataMode.DamageMeter; Save(); }
@@ -256,7 +270,7 @@ public sealed class SettingsWindow : IDisposable
         ImGui.Unindent();
         ImGui.Spacing();
 
-        if (ImGui.RadioButton("ACT 호환 - ACT 수치 기준", ref mode, (int)DataMode.Act))
+        if (ImGui.RadioButton("자체 집계 - ACT 지속 피해 추정 방식", ref mode, (int)DataMode.Act))
         { Config.DataMode = DataMode.Act; Save(); }
         ImGui.Indent();
         ImGui.TextDisabled("ACT의 지속 피해 및 회복 추정 방식(FFXIV_ACT_Plugin 3.0.3.7)을 사용합니다.");
