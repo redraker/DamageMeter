@@ -86,8 +86,8 @@ public sealed class MainWindow : IDisposable
         const float WinPad = 5f;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding,  new Vector2(WinPad, WinPad));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing,    Vector2.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1.5f);
-        ImGui.PushStyleColor(ImGuiCol.Border,    new Vector4(0.38f, 0.22f, 0.24f, 0.90f));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.PushStyleColor(ImGuiCol.Border,    Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.WindowBg,  new Vector4(0x10 / 255f, 0x0C / 255f, 0x0D / 255f, 1f));
         bool open = ImGui.Begin("###DamageMeterMain", ref _isVisible, flags);
         ImGui.PopStyleVar(3);
@@ -281,6 +281,9 @@ public sealed class MainWindow : IDisposable
         {
             OverlayLive        = _overlayFrame,
             ActSwings          = Config.DataMode == DataMode.Act && _frameSession?.HasActLedger == true,
+            ShowTankHealing    = Config.ShowTankHealing,
+            ShowHealerHealing  = Config.ShowHealerHealing,
+            ShowDpsHealing     = Config.ShowDpsHealing,
             ShowHealingTable   = Config.ShowHealingTable,
             TableFont          = Math.Clamp(Config.TableFont, 10, 18),
             DamageTable        = _overlayFrame || Config.DamageTable && (metric is MeterType.DamageDealt or MeterType.DPS),

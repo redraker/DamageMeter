@@ -114,6 +114,7 @@ public sealed partial class MeterCanvas : IDisposable
         public bool OverlayLive;
         public int TableFont;
         public bool ShowHealingTable;
+        public bool ShowTankHealing, ShowHealerHealing, ShowDpsHealing;
         public bool DamageTable;
         public bool ShowJobIcon;
         public bool ShowPercentage;
@@ -253,10 +254,18 @@ public sealed partial class MeterCanvas : IDisposable
         float rowH   = opts.Style == WindowStyle.Minimal ? MinRowH : RowH;
         if (opts.DamageTable) { opts.ShowGroupHeaders = true; rowH = opts.OverlayLive ? opts.TableFont + 9f : 25f; }
         float totalH = ComputeHeight(groups, session, rowH, opts.ShowGroupHeaders, effectiveHeaderH);
-        var healers = opts.DamageTable && opts.ShowHealingTable && session != null
+        var partyHealing = opts.DamageTable && opts.ShowHealingTable && session != null
             ? session.Combatants.Values.Where(c => c.Type == CombatantType.PartyMember && c.GrossHealing > 0)
-                .OrderByDescending(c => c.ExternalHps ?? c.GrossHealing).ToArray()
+                .ToArray()
             : Array.Empty<CombatantData>();
+        var healers = partyHealing.Where(c => c.ClassJobId switch
+        {
+            6 or 24 or 28 or 33 or 40 => opts.ShowHealerHealing,
+            1 or 3 or 19 or 21 or 32 or 37 => opts.ShowTankHealing,
+            2 or 4 or 5 or 7 or 20 or 22 or 23 or 25 or 26 or 27 or 29 or 30 or 31
+                or 34 or 35 or 36 or 38 or 39 or 41 or 42 => opts.ShowDpsHealing,
+            _ => false
+        }).OrderByDescending(c => c.ExternalHps ?? c.GrossHealing).ToArray();
         if (healers.Length > 0) totalH += GroupGap + GroupH + healers.Length * rowH;
         TotalHeight = totalH;
 
@@ -358,7 +367,7 @@ public sealed partial class MeterCanvas : IDisposable
             Draw(canvas, "회복량", LeftPad, mid, opts.TableFont, true, TextPrim, Align.Left);
             DrawCells(canvas, opts.OverlayLive ? OverlayHealColumns : HealingColumns, w, mid, opts);
             y += GroupH;
-            double healing = healers.Sum(c => (double)c.GrossHealing);
+            double healing = partyHealing.Sum(c => (double)c.GrossHealing);
             foreach (var c in healers)
             {
                 DrawHealingLine(canvas, c, w, y, rowH, dur, healing, (double)c.GrossHealing / healers[0].GrossHealing, opts);

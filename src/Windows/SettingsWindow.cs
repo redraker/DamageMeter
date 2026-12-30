@@ -59,6 +59,19 @@ public sealed class SettingsWindow : IDisposable
         if (ImGui.Checkbox("피해량 및 DPS 가로 표", ref table)) { Config.DamageTable = table; Save(); }
         var healTable = Config.ShowHealingTable;
         if (ImGui.Checkbox("피해량 아래 회복량 표 표시", ref healTable)) { Config.ShowHealingTable = healTable; Save(); }
+        if (healTable)
+        {
+            var tanks = Config.ShowTankHealing;
+            var heals = Config.ShowHealerHealing;
+            var dps = Config.ShowDpsHealing;
+            ImGui.TextUnformatted("회복량 표에 표시할 역할");
+            if (ImGui.Checkbox("탱커##heal", ref tanks)) { Config.ShowTankHealing = tanks; Save(); }
+            ImGui.SameLine();
+            if (ImGui.Checkbox("힐러##heal", ref heals)) { Config.ShowHealerHealing = heals; Save(); }
+            ImGui.SameLine();
+            if (ImGui.Checkbox("딜러##heal", ref dps)) { Config.ShowDpsHealing = dps; Save(); }
+            ImGui.TextWrapped("회복률과 상단 HPS는 표시 여부와 관계없이 파티 전체 기준입니다.");
+        }
         var font = Config.TableFont;
         if (ImGui.SliderInt("표 글자 크기", ref font, 10, 18)) { Config.TableFont = font; Save(); }
         ImGui.TextWrapped("창 잠금을 풀고 가장자리를 끌어 너비를 조절하세요. 표의 HPS는 초과 회복을 포함한 총 회복량 기준입니다.");
