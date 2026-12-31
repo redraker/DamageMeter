@@ -49,6 +49,7 @@ public sealed class MainWindow : IDisposable
     private float _scrollY = 0f;
     private bool OverlayLive => Config.OverlayEnabled && _plugin._historyWindow.PinnedSession == null;
     private bool _overlayFrame;
+    private (int Self, int Count) _rank;
     private const float ToolbarH = 26f;
 
     // Layout state shared between DrawCanvasHeader and DrawCanvasBody
@@ -190,7 +191,8 @@ public sealed class MainWindow : IDisposable
             }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("클릭하면 자체 집계로 돌아갑니다.");
             ImGui.SameLine();
-            ImGui.TextUnformatted(_plugin.Feed.Status);
+            ImGui.TextUnformatted(_rank.Self > 0 ? $"내 순위 {_rank.Self}/{_rank.Count}" : _plugin.Feed.Status);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(_plugin.Feed.Status);
             ImGui.SameLine(avail - BtnHistory - BtnSettings - 8);
         }
         else
@@ -270,6 +272,7 @@ public sealed class MainWindow : IDisposable
         var avail      = ImGui.GetContentRegionAvail();
         _canvasW       = (int)Math.Max(1, avail.X);
 
+        _rank = default;
         // Build group data
         var groups = new List<MeterCanvas.GroupData>();
         if (_frameSession != null)
@@ -289,6 +292,7 @@ public sealed class MainWindow : IDisposable
             }
             if (Config.DamageTable && Config.SortByRaidDps && _frameSession.HasRaidLedger && metric is MeterType.DamageDealt or MeterType.DPS)
                 party = party.OrderByDescending(c => c.TotalDamageDealt + c.RaidDelta).ToList();
+            _rank = CombatSession.RankPlayers(party, localId);
             var friendly = _frameSession.GetSortedByType(metric, CombatantType.FriendlyPlayer);
             var enemies  = _frameSession.GetSortedByType(metric, CombatantType.Enemy);
 
@@ -324,6 +328,7 @@ public sealed class MainWindow : IDisposable
             ShowPercentage     = Config.ShowPercentage,
             Colors             = Config,
             SelfId             = localId,
+            PlayerRank         = _rank,
             Style              = Config.Style,
             ShowEncounterTotal = Config.ShowEncounterTotal,
             ShowGroupHeaders   = Config.ShowGroupHeaders,

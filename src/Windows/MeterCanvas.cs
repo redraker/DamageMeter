@@ -121,6 +121,8 @@ public sealed partial class MeterCanvas : IDisposable
         public bool ShowOverhealOnHealingBar;
         public Configuration? Colors;
         public uint SelfId;
+        public (int Self, int Count) PlayerRank;
+        public int HealingRank;
         public WindowStyle Style;
         public bool  ShowEncounterTotal;
         public bool  ShowGroupHeaders;
@@ -371,6 +373,7 @@ public sealed partial class MeterCanvas : IDisposable
             double healing = partyHealing.Sum(c => (double)c.GrossHealing);
             foreach (var c in healers)
             {
+                opts.HealingRank++;
                 DrawHealingLine(canvas, c, w, y, rowH, dur, healing, (double)c.GrossHealing / healers[0].GrossHealing, opts);
                 _hitRows.Add((y, rowH, c));
                 y += rowH;

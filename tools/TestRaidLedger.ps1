@@ -45,6 +45,25 @@ public static class VerifyRaid
         Check(overlap[0],10.5); Check(overlap[1],10.5);
         Check(RaidMath.Shares(155, new RaidBuff[]{new(2,Crit:.2)},true,false,false,.2,.2)[0],27.5);
         Check(RaidMath.Shares(125, new RaidBuff[]{new(2,Direct:.1)},false,true,false,.2,.1)[0],12.5);
+        var alliance = new CombatSession { HasActLedger = true, HasRaidLedger = true };
+        var roster = Enumerable.Range(1,24).Select(i => new CombatantData {
+            EntityId=(uint)i, ClassJobId=31, Type=CombatantType.PartyMember
+        }).ToList();
+        foreach (var member in roster) alliance.Combatants.Add(member.EntityId, member);
+        var lb = new CombatantData { EntityId=0xFFFF_FFFA };
+        roster.Insert(3,lb);
+        roster.Insert(5,new CombatantData { EntityId=100, UnmergedPet=true });
+        if (CombatSession.RankPlayers(roster,7)!=(7,24) || lb.DisplayRank!=0 ||
+            roster[^1].DisplayRank!=24 || CombatSession.RankPlayers(roster,99)!=(0,24))
+            throw new Exception("Alliance ranking");
+        var allianceLedger = new RaidLedger();
+        foreach(var member in alliance.Combatants.Values)
+            allianceLedger.Add(alliance,member,105,new RaidBuff[]{new(member.EntityId==24 ? 1u : 24u,.05)},
+                false,false,false,DamageLedger.Both);
+        allianceLedger.Finish(alliance);
+        Check(alliance.Combatants[17].ActRaidDelta,-5);
+        Check(alliance.Combatants[24].ActRaidDelta,110);
+        Check(alliance.Combatants.Values.Sum(x=>x.ActRaidDelta),0);
         var party = new CombatSession { HasActLedger = true, HasRaidLedger = true };
         var a = new CombatantData { EntityId=1,Type=CombatantType.PartyMember };
         var b = new CombatantData { EntityId=2,Type=CombatantType.PartyMember };

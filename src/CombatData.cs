@@ -108,6 +108,8 @@ public class AbilityStats
 [Serializable]
 public class CombatantData
 {
+    internal bool UnmergedPet { get; set; }
+    internal int DisplayRank { get; set; }
     internal bool OverlaySelf { get; set; }
     internal double? EstimatedRaidDps { get; set; }
     internal double? ExternalDps { get; set; }
@@ -281,6 +283,25 @@ public class CombatantData
 [Serializable]
 public class CombatSession
 {
+    internal static (int Self, int Count) RankPlayers(List<CombatantData> sorted, uint selfId)
+    {
+        int rank = 0;
+        int self = 0;
+        foreach (var c in sorted)
+        {
+            if (c.EntityId == 0xFFFF_FFFA || c.UnmergedPet)
+            {
+                c.DisplayRank = 0;
+                continue;
+            }
+            rank++;
+            c.DisplayRank = rank;
+            if (c.EntityId == selfId)
+                self = rank;
+        }
+        return (self, rank);
+    }
+
     public string    Id        { get; set; } = "";
     internal double? OverlayDps { get; set; }
     internal double? OverlayHps { get; set; }

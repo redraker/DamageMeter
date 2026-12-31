@@ -96,7 +96,7 @@ public sealed partial class MeterCanvas
         DrawCells(canvas, values, w, mid, opts);
     }
 
-    private static float NameEnd(float right) => Math.Clamp(right * 0.23f, 86f, 225f);
+    private static float NameEnd(float right) => Math.Clamp(right * 0.25f, 98f, 225f);
 
     private void PaintBar(SKCanvas canvas, SKRect bar, SKColor color, bool rounded, DisplayOptions opts)
     {
@@ -150,6 +150,8 @@ public sealed partial class MeterCanvas
             x += 22;
         }
         string name = c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName);
+        int rank = opts.HealingRank > 0 ? opts.HealingRank : c.DisplayRank;
+        if (rank > 0) name = $"{rank}. {name}";
         Draw(canvas, name, x, mid, opts.TableFont, true,
             TextPrim, Align.Left, NameEnd(right) - x - 3);
     }
@@ -213,7 +215,9 @@ public sealed partial class MeterCanvas
         using var font = Font(fontSize, true);
         float wTime = font.MeasureText(timeStr);
         string totals = $"DPS {dpsStr}   HPS {hpsStr}";
-        float statsWidth = Math.Min(font.MeasureText(totals), (xRight - xLeft) * 0.51f);
+        bool showRank = !opts.OverlayLive && opts.PlayerRank.Self > 0;
+        if (showRank) totals += $"   내 순위 {opts.PlayerRank.Self}/{opts.PlayerRank.Count}";
+        float statsWidth = Math.Min(font.MeasureText(totals), (xRight - xLeft) * (showRank ? 0.65f : 0.51f));
         float statsSize = fontSize * statsWidth / Math.Max(1f, font.MeasureText(totals));
         float clockWidth = Math.Min(wTime, (xRight - xLeft) * 0.24f);
         Draw(canvas, timeStr, xLeft, mid, fontSize * clockWidth / Math.Max(1f, wTime), true, opts.OverlayLive ? new SKColor(44, 206, 255) : TextPrim, Align.Left);

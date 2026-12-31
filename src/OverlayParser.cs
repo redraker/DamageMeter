@@ -76,6 +76,7 @@ internal static class OverlayParser
         {
             if (!owners.TryGetValue(owner, out var data))
             {
+                pet.UnmergedPet = true;
                 session.Combatants[pet.EntityId] = pet;
                 continue;
             }

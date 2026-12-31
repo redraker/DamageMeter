@@ -784,6 +784,11 @@ public sealed partial class CombatTracker : IDisposable
         return false;
     }
 
+    private static bool IsPartyOrAlliance(StatusFlags flags)
+    {
+        return (flags & (StatusFlags.PartyMember | StatusFlags.AllianceMember)) != 0;
+    }
+
     private bool IsInParty(uint entityId)
     {
         if (entityId == 0 || entityId == NoOwnerSentinel) return false;
@@ -792,6 +797,7 @@ public sealed partial class CombatTracker : IDisposable
             if (m != null && m.EntityId == entityId) return true;
         // Pets/companions of party members, and Duty Support NPCs.
         var obj = _objectTable.SearchByEntityId(entityId);
+        if (obj is IPlayerCharacter pc && IsPartyOrAlliance(pc.StatusFlags)) return true;
         if (obj is IBattleNpc npc)
         {
             if ((int)npc.BattleNpcKind == NpcKindNpcPartyMember) return true;
@@ -1720,7 +1726,19 @@ public sealed partial class CombatTracker : IDisposable
     private unsafe CombatantData? GetOrCreateCombatant(CombatSession session, uint entityId, IGameObject? obj)
     {
         if (entityId == 0) return null;
-        if (session.Combatants.TryGetValue(entityId, out var existing)) return existing;
+        if (session.Combatants.TryGetValue(entityId, out var existing))
+        {
+            // An effect can arrive before the alliance roster or the actor is available.
+            if (existing.Type != CombatantType.PartyMember && obj is IPlayerCharacter pc &&
+                IsPartyOrAlliance(pc.StatusFlags))
+            {
+                existing.Type = CombatantType.PartyMember;
+                existing.Name = pc.Name.TextValue;
+                existing.World = GetPlayerWorld(pc);
+                existing.ClassJobId = (byte)pc.ClassJob.RowId;
+            }
+            return existing;
+        }
 
         var data = new CombatantData { EntityId = entityId };
         if (obj != null)
@@ -1757,7 +1775,7 @@ public sealed partial class CombatTracker : IDisposable
                 if (member.EntityId == entityId)
                     return CombatantType.PartyMember;
             }
-            if ((pc.StatusFlags & StatusFlags.PartyMember) != 0)
+            if (IsPartyOrAlliance(pc.StatusFlags))
                 return CombatantType.PartyMember;
             return CombatantType.FriendlyPlayer;
         }
