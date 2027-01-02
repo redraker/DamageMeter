@@ -112,6 +112,7 @@ public sealed partial class MeterCanvas : IDisposable
         public bool ShowPlayerServer;
         public bool ActSwings;
         public bool OverlayLive;
+        public string? LocalizedZone;
         public int TableFont;
         public bool ShowHealingTable;
         public bool ShowTankHealing, ShowHealerHealing, ShowDpsHealing;
@@ -252,6 +253,7 @@ public sealed partial class MeterCanvas : IDisposable
 
         _hitRows.Clear();
         _groupHits.Clear();
+        Dividers.Clear();
 
         float effectiveHeaderH = GetEffectiveHeaderH(opts);
         float rowH   = opts.Style == WindowStyle.Minimal ? MinRowH : RowH;
@@ -273,6 +275,12 @@ public sealed partial class MeterCanvas : IDisposable
         TotalHeight = totalH;
 
         int w = Math.Max(1, width);
+        if (opts.DamageTable)
+        {
+            float usable = w - opts.ScrollbarW - RightPad - TableStart(opts);
+            _damageWidths = Layout(opts.OverlayLive ? 8 : 7, usable, opts);
+            _healWidths = Layout(6, usable, opts);
+        }
         int h = Math.Max(1, (int)MathF.Ceiling(totalH));
 
         if (_surface == null || _surface.Width != w || _surface.Height != h)
@@ -367,8 +375,7 @@ public sealed partial class MeterCanvas : IDisposable
         {
             y += GroupGap;
             float mid = y + GroupH / 2;
-            Draw(canvas, "회복량", LeftPad, mid, opts.TableFont, true, TextPrim, Align.Left);
-            DrawCells(canvas, opts.OverlayLive ? OverlayHealColumns : HealingColumns, w, mid, opts);
+            DrawTableHeader(canvas, mid, w, opts, true);
             y += GroupH;
             double healing = partyHealing.Sum(c => (double)c.GrossHealing);
             foreach (var c in healers)
@@ -566,9 +573,7 @@ public sealed partial class MeterCanvas : IDisposable
 
         if (opts.DamageTable)
         {
-            Draw(canvas, opts.OverlayLive ? "이름" : group.Label, LeftPad + 14f, midY, opts.TableFont, true, TextPrim, Align.Left,
-                NameEnd(w - opts.ScrollbarW - RightPad) - LeftPad - 17f);
-            DrawCells(canvas, opts.OverlayLive ? OverlayColumns : Columns, w, midY, opts);
+            DrawTableHeader(canvas, midY, w, opts, false, group.Label);
             return;
         }
 

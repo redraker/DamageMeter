@@ -450,6 +450,7 @@ public sealed partial class CombatTracker : IDisposable
         if (ActiveSession != null) EndSession();
         _awaitingDamage = false;
         _calibration.Clear();
+        lastGroup = null;
         _act?.ZoneChanged(newTerritoryId);
         try   { TryCreateInstanceSummary(); }
         catch (Exception ex) { _log.Error($"DamageMeter: Instance summary error — {ex.Message}"); }
@@ -488,7 +489,7 @@ public sealed partial class CombatTracker : IDisposable
     {
         var zoneName  = pulls[0].ZoneName;
         var startTime = pulls[0].StartTime;
-        var endTime   = pulls.Max(s => s.EndTime ?? s.StartTime);
+        var endTime   = pulls.Max(s => s.EndTime ?? DateTime.UtcNow);
 
         var summary = new CombatSession
         {
@@ -497,7 +498,7 @@ public sealed partial class CombatTracker : IDisposable
             StartTime     = startTime,
             EndTime       = endTime,
             IsSummary     = true,
-            PullCount     = pulls.Count,
+            PullCount     = pulls.Sum(p => Math.Max(1, p.PullCount)),
             ActiveSeconds = pulls.Sum(p => p.DurationSeconds),
             HasRaidLedger = pulls.All(p => p.HasRaidLedger),
             HasActLedger     = pulls.All(p => p.HasActLedger),
@@ -602,9 +603,29 @@ public sealed partial class CombatTracker : IDisposable
     }
 
     // ── Session lifecycle ─────────────────────────────────────────────────────
+    internal readonly CombatClock Clock = new();
+    private CombatSession? prefix, lastGroup, cachedGroup;
+    private long refreshAt;
+
+    internal CombatSession? DisplayFight(bool combine)
+    {
+        if (!combine) return ActiveSession ?? EncounterRules.LastFight(Store.TempSessions);
+        if (ActiveSession == null) return lastGroup ?? EncounterRules.LastFight(Store.TempSessions);
+        if (prefix == null) return ActiveSession;
+        if (cachedGroup == null || Environment.TickCount64 >= refreshAt)
+        {
+            cachedGroup = BuildInstanceSummary(new() { prefix, ActiveSession });
+            refreshAt = Environment.TickCount64 + 500;
+        }
+        return cachedGroup;
+    }
+
     private void StartSession()
     {
         if (ActiveSession != null) return;       // guard against double start
+        Clock.Update(true, Environment.TickCount64);
+        prefix = _config.CombineFights && Clock.ContinueGroup ? lastGroup : null;
+        cachedGroup = null;
         _recap.Clear();
         _deadState.Clear();
         _outOfCombatSinceUtc = null;
@@ -651,6 +672,10 @@ public sealed partial class CombatTracker : IDisposable
                ?? (_lastActivityUtc > ActiveSession.StartTime ? _lastActivityUtc : DateTime.UtcNow);
         ActiveSession.EndTime = end;
         raid.Finish(ActiveSession);
+        Clock.Update(false, Environment.TickCount64 - (long)Math.Max(0,
+            (DateTime.UtcNow - (_outOfCombatSinceUtc ?? DateTime.UtcNow)).TotalMilliseconds));
+        lastGroup = prefix == null ? ActiveSession : BuildInstanceSummary(new() { prefix, ActiveSession });
+        prefix = cachedGroup = null;
         ActiveSession.Version++;
 
         if (ActiveSession.DurationSeconds >= 3.0 && ActiveSession.Combatants.Count > 0)

@@ -36,6 +36,8 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowTankHealing { get; set; }
     public bool ShowHealerHealing { get; set; } = true;
     public bool ShowDpsHealing { get; set; }
+    public bool CombineFights { get; set; }
+    public Dictionary<int, float[]> TableWidths { get; set; } = new();
     public bool HideOutOfCombat { get; set; }
     public bool BarGradient { get; set; }
     public int GradientStrength { get; set; } = 45;

@@ -26,6 +26,15 @@ public static class VerifyRaid
             Check(healer.GrossHealing, 1000);
             Check(healer.EffectiveHealing, 750);
         }
+        var clock = new CombatClock();
+        clock.Update(true,0);
+        clock.Update(false,1);
+        if (!clock.KeepVisible(60000) || clock.KeepVisible(60001)) throw new Exception("hide");
+        clock.Update(true,30000);
+        if (!clock.ContinueGroup) throw new Exception("combine");
+        clock.Update(false,31000);
+        clock.Update(true,61000);
+        if (clock.ContinueGroup) throw new Exception("split");
         if (EncounterRules.ShouldShow(true,true,false,false,false)
             || !EncounterRules.ShouldShow(true,true,true,false,false)
             || !EncounterRules.ShouldShow(true,true,false,true,false)

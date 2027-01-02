@@ -55,8 +55,16 @@ public sealed class SettingsWindow : IDisposable
         ImGui.TextColored(new Vector4(1f, 0.8f, 0.3f, 1f), "이름 표시");
         ImGui.Separator();
 
+        bool combined = Config.CombineFights;
+        ImGui.TextUnformatted("전투 집계");
+        if (ImGui.RadioButton("개별 전투", !combined)) { Config.CombineFights = false; Save(); }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("전체 합산", combined)) { Config.CombineFights = true; Save(); }
+        ImGui.TextWrapped("합산 중에는 비전투 30초 이내에 시작한 다음 전투를 이어서 집계합니다. 대기 시간은 초당 수치에서 제외합니다.");
+        ImGui.TextWrapped("표 제목 사이의 경계선을 끌면 양옆 열의 너비가 바뀝니다.");
+        if (ImGui.Button("열 너비 초기화")) { Config.TableWidths.Clear(); Save(); }
         var hideIdle = Config.HideOutOfCombat;
-        if (ImGui.Checkbox("비전투 시 미터기 숨기기", ref hideIdle))
+        if (ImGui.Checkbox("비전투 60초 후 미터기 숨기기", ref hideIdle))
         {
             Config.HideOutOfCombat = hideIdle;
             _plugin._mainWindow.IsVisible = true;
@@ -226,7 +234,7 @@ public sealed class SettingsWindow : IDisposable
         {
             var strength = Config.GradientStrength;
             ImGui.SetNextItemWidth(180);
-            if (ImGui.SliderInt("오른쪽 어둡게 (%)", ref strength, 0, 100))
+            if (ImGui.SliderInt("왼쪽 어둡게 (%)", ref strength, 0, 100))
             { Config.GradientStrength = Math.Clamp(strength, 0, 100); Save(); }
         }
         var selfCol = ImGui.ColorConvertU32ToFloat4(Config.SelfColor);

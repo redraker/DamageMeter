@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Collections.Generic;
 using SkiaSharp;
 
 namespace DamageMeter.Windows;
@@ -96,7 +98,40 @@ public sealed partial class MeterCanvas
         DrawCells(canvas, values, w, mid, opts);
     }
 
-    private static float NameEnd(float right) => Math.Clamp(right * 0.25f, 98f, 225f);
+    internal readonly List<(float X, float Y, float[] Widths, int Index)> Dividers = new();
+    private float[] _damageWidths = Array.Empty<float>(), _healWidths = Array.Empty<float>();
+    private static float TableStart(DisplayOptions opts) => LeftPad + (opts.ShowJobIcon ? 22 : 0);
+
+    private static float[] Layout(int count, float available, DisplayOptions opts)
+    {
+        int[] defaults = count switch
+        {
+            8 => [6, 19, 13, 13, 9, 10, 7, 8, 10, 5],
+            7 => [6, 19, 12, 13, 10, 13, 8, 12, 7],
+            _ => [6, 19, 12, 11, 14, 14, 13, 11]
+        };
+        float[]? saved = null;
+        opts.Colors?.TableWidths.TryGetValue(count, out saved);
+        return ColumnWidths.Fit(available, saved, defaults);
+    }
+
+    private void DrawTableHeader(SKCanvas canvas, float mid, int w, DisplayOptions opts, bool heal, string group = "")
+    {
+        var widths = heal ? _healWidths : _damageWidths;
+        float x = TableStart(opts);
+        Draw(canvas, "#", x, mid, opts.TableFont, true, TextMuted, Align.Left);
+        Draw(canvas, heal ? "회복량" : opts.OverlayLive ? "이름" : group, x + widths[0] + 2, mid, opts.TableFont, true, TextPrim, Align.Left, widths[1] - 4);
+        for (int i = 0; i < widths.Length - 1; i++)
+        {
+            x += widths[i];
+            Dividers.Add((x, mid - GroupH / 2, widths, i));
+            _p.Style = SKPaintStyle.Fill;
+            _p.Color = new SKColor(200, 210, 225, 100);
+            canvas.DrawRect(x, mid - 7, 1, 14, _p);
+        }
+        DrawCells(canvas, heal ? (opts.OverlayLive ? OverlayHealColumns : HealingColumns)
+            : (opts.OverlayLive ? OverlayColumns : Columns), w, mid, opts);
+    }
 
     private void PaintBar(SKCanvas canvas, SKRect bar, SKColor color, bool rounded, DisplayOptions opts)
     {
@@ -117,7 +152,7 @@ public sealed partial class MeterCanvas
             _p.Color = SKColors.White;
             shader = SKShader.CreateLinearGradient(
                 new SKPoint(bar.Left, bar.Top), new SKPoint(bar.Right, bar.Top),
-                new[] { color, dark }, SKShaderTileMode.Clamp);
+                new[] { dark, color }, SKShaderTileMode.Clamp);
         }
 
         using (shader)
@@ -151,28 +186,25 @@ public sealed partial class MeterCanvas
         }
         string name = c.DisplayName(opts.ShowPlayerServer, !opts.ShowFullName);
         int rank = opts.HealingRank > 0 ? opts.HealingRank : c.DisplayRank;
-        if (rank > 0) name = $"{rank}. {name}";
-        Draw(canvas, name, x, mid, opts.TableFont, true,
-            TextPrim, Align.Left, NameEnd(right) - x - 3);
+        var widths = opts.HealingRank > 0 ? _healWidths : _damageWidths;
+        if (rank > 0) Draw(canvas, rank.ToString(), x, mid, Math.Min(opts.TableFont, widths[0] * 0.72f),
+            true, TextPrim, Align.Left, widths[0] - 2);
+        Draw(canvas, name, x + widths[0] + 2, mid, opts.TableFont, true,
+            TextPrim, Align.Left, widths[1] - 4);
     }
 
     private void DrawCells(SKCanvas canvas, string[] values, int w, float mid, DisplayOptions opts)
     {
-        float right = w - opts.ScrollbarW - RightPad;
-        float x = NameEnd(right);
-        float width = right - x;
-        ReadOnlySpan<int> weights = values.Length == 8
-            ? [17, 16, 12, 14, 9, 10, 15, 7]
-            : values.Length == 7 ? [16, 16, 14, 18, 11, 16, 9]
-            : [16, 15, 18, 18, 18, 15];
+        var widths = values.Length == 6 ? _healWidths : _damageWidths;
+        float x = TableStart(opts) + widths[0] + widths[1];
         using var font = Font(opts.TableFont, true);
         for (int i = 0; i < values.Length; i++)
         {
-            float cell = width * weights[i] / 100f;
+            float cell = widths[i + 2];
             x += cell;
             float measured = font.MeasureText(values[i]);
-            float size = opts.TableFont * Math.Min(1f, (cell - 3) / Math.Max(1f, measured));
-            Draw(canvas, values[i], x, mid, size, true, TextPrim, Align.Right);
+            float size = opts.TableFont * Math.Min(1f, (cell - 6) / Math.Max(1f, measured));
+            Draw(canvas, values[i], x - 3, mid, size, true, TextPrim, Align.Right);
         }
     }
 
@@ -194,14 +226,15 @@ public sealed partial class MeterCanvas
         float mid = TitleBarH / 2f;
 
         if (opts.ShowTitleBar) Draw(canvas, "X", w - 11, mid, 13, true, TextPrim, Align.Center);
+        string zoneStr = opts.LocalizedZone is { } title && title.Any(ch => ch >= '가' && ch <= '힣') ? title : session?.ZoneName ?? "전투 대기";
         if (!opts.ShowEncounterTotal || session is null)
         {
-            Draw(canvas, session?.ZoneName ?? "전투 대기", xLeft, mid, fontSize, false, TextPrim, Align.Left, xRight - xLeft);
+            Draw(canvas, session == null ? "전투 대기" : zoneStr, xLeft, mid, fontSize, false, TextPrim, Align.Left, xRight - xLeft);
             return;
         }
 
         string timeStr = session.IsSummary ? $"합산 {session.PullCount}회 {session.FormattedDuration}" : session.FormattedDuration;
-        string zoneStr = session.ZoneName;
+
         double totalDmg = 0, totalHeal = 0;
         foreach (var c in session.Combatants.Values)
             if (c.Type == CombatantType.PartyMember)

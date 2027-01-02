@@ -283,6 +283,7 @@ public class CombatantData
 [Serializable]
 public class CombatSession
 {
+    internal bool OverlayActive { get; set; }
     internal static (int Self, int Count) RankPlayers(List<CombatantData> sorted, uint selfId)
     {
         int rank = 0;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 
 namespace DamageMeter;
@@ -17,6 +18,7 @@ internal static class OverlayParser
         var seconds = Math.Clamp(Number(enc, "DURATION"), 0, 864000);
         var session = new CombatSession
         {
+            OverlayActive = !root.TryGetProperty("isActive", out var flag) || !bool.TryParse(flag.ToString(), out var active) || active,
             ZoneName = Text(enc, "CurrentZoneName"),
             StartTime = now.AddSeconds(-seconds),
             EndTime = now,
@@ -106,7 +108,7 @@ internal static class OverlayParser
     {
         if (external.ExternalDps is not double dps || external.EntityId == 0xFFFF_FFFA ||
             external.ClassJobId == 0 || external.TotalDamageDealt <= 0 ||
-            local is not { HasRaidLedger: true, IsSummary: false }) return null;
+            local is not { HasRaidLedger: true } || live.IsSummary != local.IsSummary || live.PullCount != local.PullCount) return null;
         double duration = live.DurationSeconds;
         if (duration <= 0 || Math.Abs(duration - local.DurationSeconds) > 3) return null;
 
@@ -147,4 +149,90 @@ internal static class OverlayParser
         "SAM" => 34, "RDM" => 35, "BLU" => 36, "GNB" => 37, "DNC" => 38,
         "RPR" => 39, "SGE" => 40, "VPR" => 41, "PCT" => 42, _ => 0
     };
+}
+
+internal sealed class OverlaySeries
+{
+    private CombatSession? previous, prefix;
+    public CombatSession? Combined { get; private set; }
+    private long lastActive;
+
+    public void Observe(CombatSession? current, long now)
+    {
+        if (ReferenceEquals(previous, current)) return;
+        if (current == null || previous == null || current.ZoneName != previous.ZoneName)
+            prefix = null;
+        else if (current.DurationSeconds + 0.1 < previous.DurationSeconds ||
+                 (current.OverlayActive && !previous.OverlayActive &&
+                  current.Combatants.Values.Sum(c => (double)c.TotalDamageDealt) < previous.Combatants.Values.Sum(c => (double)c.TotalDamageDealt)))
+            prefix = now - lastActive < 30000 ? Combined : null;
+        if (current?.OverlayActive == true || previous?.OverlayActive == true || previous == null)
+            lastActive = now;
+        previous = current;
+        Combined = prefix == null || current == null ? current : MergeOverlay(prefix, current);
+    }
+
+    internal static CombatSession MergeOverlay(CombatSession first, CombatSession next)
+    {
+        var merged = new CombatSession
+        {
+            ZoneName = first.ZoneName,
+            StartTime = first.StartTime,
+            EndTime = next.EndTime,
+            ActiveSeconds = first.DurationSeconds + next.DurationSeconds,
+            IsSummary = true,
+            PullCount = Math.Max(1, first.PullCount) + 1,
+            OverlayDps = (first.OverlayDps * first.DurationSeconds + next.OverlayDps * next.DurationSeconds) / (first.DurationSeconds + next.DurationSeconds),
+            OverlayHps = (first.OverlayHps * first.DurationSeconds + next.OverlayHps * next.DurationSeconds) / (first.DurationSeconds + next.DurationSeconds)
+        };
+
+        var map = new Dictionary<(string, ushort), CombatantData>();
+        uint idCounter = 1;
+
+        void Process(CombatSession s)
+        {
+            foreach (var c in s.Combatants.Values)
+            {
+                var key = (c.Name, c.ClassJobId);
+                if (!map.TryGetValue(key, out var agg))
+                {
+                    agg = new CombatantData
+                    {
+                        EntityId = c.EntityId == 0xFFFF_FFFA ? c.EntityId : idCounter++,
+                        Name = c.Name,
+                        ClassJobId = c.ClassJobId,
+                        Type = c.Type,
+                        OverlaySelf = c.OverlaySelf,
+                        UnmergedPet = c.UnmergedPet,
+                        HealingIncludesOverheal = true
+                    };
+                    map[key] = agg;
+                }
+
+                agg.TotalDamageDealt += c.TotalDamageDealt;
+                agg.TotalHealingDone += c.TotalHealingDone;
+                agg.TotalOverhealingDone += c.TotalOverhealingDone;
+                agg.ExternalShield += c.ExternalShield;
+                agg.Deaths += c.Deaths;
+                agg.ExternalSwings += c.ExternalSwings;
+                agg.ExternalHits += c.ExternalHits;
+                agg.ExternalCrits += c.ExternalCrits;
+                if (c.ExternalMaxHit > agg.ExternalMaxHit) agg.ExternalMaxHit = c.ExternalMaxHit;
+            }
+        }
+
+        Process(first);
+        Process(next);
+
+        foreach (var (key, agg) in map)
+        {
+
+            double dur = first.DurationSeconds + next.DurationSeconds;
+            agg.ExternalDps = dur > 0 ? agg.TotalDamageDealt / dur : null;
+            agg.ExternalHps = dur > 0 ? agg.TotalHealingDone / dur : null;
+            merged.Combatants[agg.EntityId] = agg;
+        }
+
+        return merged;
+    }
 }

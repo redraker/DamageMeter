@@ -1,6 +1,6 @@
 param([switch]$Live)
 $ErrorActionPreference='Stop'
-$src=foreach($p in 'CombatData','OverlayFeed','OverlayParser'){Get-Content "$PSScriptRoot/../src/$p.cs" -Raw}
+$src=foreach($p in 'ColumnWidths','CombatData','OverlayFeed','OverlayParser'){Get-Content "$PSScriptRoot/../src/$p.cs" -Raw}
 $code="#nullable enable`n"+(($src|ForEach-Object{($_ -split 'namespace DamageMeter;')[0] -split "`n"}|Where-Object {$_ -like 'using *'}|ForEach-Object{$_.Trim()}|Sort-Object -Unique) -join "`n")+"`nnamespace DamageMeter;`n"+(($src|ForEach-Object{($_ -split 'namespace DamageMeter;')[1]}) -join "`n").Replace('[Newtonsoft.Json.JsonIgnore]', '')
 Add-Type -TypeDefinition ($code + @'
 public static class OverlayProbe {
@@ -13,6 +13,17 @@ public static class OverlayProbe {
  """;
  using var doc=JsonDocument.Parse(sample);
  var s=OverlayParser.Parse(doc.RootElement,"Example") ?? throw new Exception("Missing session");
+ var widths=ColumnWidths.Fit(400,null,new[]{6,19,13,13,9,10,7,8,10,5});
+ ColumnWidths.Move(widths,1,100);
+ if(Math.Abs(widths.Sum()-400)>0.01 || widths[2]<20) throw new Exception("width");
+ var series=new OverlaySeries();
+ series.Observe(s,0);
+ var next=new CombatSession{ZoneName=s.ZoneName,StartTime=s.StartTime,EndTime=s.StartTime.AddSeconds(5)};
+ series.Observe(next,29999);
+ if(series.Combined?.PullCount!=2)throw new Exception("combine");
+ series.Observe(s,40000);
+ series.Observe(next,70000);
+ if(series.Combined!=next)throw new Exception("split");
  var c=s.Combatants.Values.Single(x=>x.ClassJobId==31);
  if(!c.OverlaySelf || s.Combatants.Count!=2 || !s.Combatants.ContainsKey(0xFFFF_FFFA) || c.Name!="Example" ||
     c.TotalDamageDealt!=13045 || c.ExternalMaxHit!=1234 || c.GrossHealing!=1463 ||

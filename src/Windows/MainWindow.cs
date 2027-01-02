@@ -18,7 +18,7 @@ public sealed class MainWindow : IDisposable
     private bool _preview;
     private bool InCombat => Plugin.Condition[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat];
     private bool CanShow => EncounterRules.ShouldShow(_isVisible, Config.HideOutOfCombat,
-        InCombat, Tracker.ActiveSession != null, _preview || _plugin._historyWindow.PinnedSession != null);
+        InCombat, Tracker.ActiveSession != null || Tracker.Clock.KeepVisible(Environment.TickCount64), _preview || _plugin._historyWindow.PinnedSession != null);
 
     public void OpenMeter(bool toggle)
     {
@@ -54,6 +54,8 @@ public sealed class MainWindow : IDisposable
 
     // Layout state shared between DrawCanvasHeader and DrawCanvasBody
     private Vector2 _imgOrigin;
+    private readonly OverlaySeries series = new();
+    private bool widthDirty;
     private Vector2 _bodyOrigin;
     private float   _headerH;
     private float   _texH;
@@ -75,6 +77,12 @@ public sealed class MainWindow : IDisposable
     public void Draw()
     {
         if (_preview && (InCombat || Tracker.ActiveSession != null)) _preview = false;
+        series.Observe(Config.OverlayEnabled ? _plugin.Feed.Latest : null, Environment.TickCount64);
+        if (widthDirty && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+        {
+            _plugin.SaveConfig();
+            widthDirty = false;
+        }
         if (!CanShow) return;
 
         var flags = ImGuiWindowFlags.NoTitleBar
@@ -280,7 +288,7 @@ public sealed class MainWindow : IDisposable
             var party    = _frameSession.GetSortedByType(metric, CombatantType.PartyMember);
             if (_overlayFrame)
             {
-                var local = Tracker.ActiveSession ?? EncounterRules.LastFight(Tracker.Store.TempSessions);
+                var local = Tracker.DisplayFight(Config.CombineFights);
                 foreach (var actor in party)
                     actor.EstimatedRaidDps = OverlayParser.Estimate(actor, _frameSession, local);
                 party = party.OrderByDescending(c => Config.SortByRaidDps
@@ -327,6 +335,7 @@ public sealed class MainWindow : IDisposable
             ShowOverhealOnHealingBar = Config.ShowOverhealOnHealingBar,
             ShowPercentage     = Config.ShowPercentage,
             Colors             = Config,
+            LocalizedZone = _overlayFrame ? Tracker.DisplayFight(false)?.ZoneName : null,
             SelfId             = localId,
             PlayerRank         = _rank,
             Style              = Config.Style,
@@ -427,8 +436,32 @@ public sealed class MainWindow : IDisposable
                 0x55FFFFFF, 2f);
         }
 
+        bool resizing = false;
+        var cursor = ImGui.GetCursorScreenPos();
+        int handle = 0;
+        foreach (var d in _meter.Dividers)
+        {
+            handle++;
+            float top = _bodyOrigin.Y + d.Y - _headerH - _scrollY;
+            float bottom = Math.Min(top + MeterCanvas.GroupH, _bodyOrigin.Y + _bodyViewH);
+            top = Math.Max(top, _bodyOrigin.Y);
+            if (bottom <= top) continue;
+            ImGui.SetCursorScreenPos(new Vector2(_bodyOrigin.X + d.X - 4, top));
+            ImGui.InvisibleButton($"##resizeColumn{handle}", new Vector2(8, bottom - top));
+            if (!ImGui.IsItemHovered() && !ImGui.IsItemActive()) continue;
+            resizing = true;
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            if (!ImGui.IsItemActive() || ImGui.IsMouseClicked(ImGuiMouseButton.Left)) continue;
+            float dx = ImGui.GetIO().MouseDelta.X;
+            if (dx == 0) continue;
+            ColumnWidths.Move(d.Widths, d.Index, dx);
+            Config.TableWidths[d.Widths.Length - 2] = d.Widths;
+            widthDirty = true;
+        }
+        ImGui.SetCursorScreenPos(cursor);
+
         // ── Left-click → accordion group toggle ──────────────────────────────
-        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.IsPopupOpen("##CombatantDetail"))
+        if (!resizing && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.IsPopupOpen("##CombatantDetail"))
         {
             var mp = ImGui.GetMousePos();
             if (mp.X >= _imgOrigin.X && mp.X < _imgOrigin.X + _canvasW &&
@@ -837,9 +870,8 @@ public sealed class MainWindow : IDisposable
 
     // ── Helpers ───────────────────────────────────────────────────────────────
     private CombatSession? GetDisplaySession()
-        => _overlayFrame ? _plugin.Feed.Latest : (_plugin._historyWindow.PinnedSession
-            ?? Tracker.ActiveSession
-            ?? EncounterRules.LastFight(Tracker.Store.TempSessions))
+        => _overlayFrame ? (Config.CombineFights ? series.Combined : _plugin.Feed.Latest) : (_plugin._historyWindow.PinnedSession
+            ?? Tracker.DisplayFight(Config.CombineFights))
            ?.ForMode(Config.DataMode);
 
     internal static string FormatNumber(long n) => n switch
